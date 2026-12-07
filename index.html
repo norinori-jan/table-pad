@@ -3550,8 +3550,9 @@ window.__HDX={HDXSYM:HDXSYM,hdxSearch:hdxSearch,hdxCat:hdxCat,TPL:TPL,tplMake:tp
 $('tb').addEventListener('input',e=>{if(e.target.tagName==='INPUT')fxAfterInput(e.target)});
 load();setTimeout(()=>pullInbox(false),600);if(!tables.length){const t=mk('はじめての表',4,3);t.d[0]=['項目','内容','メモ'];tables.push(t);cur=t.id;save()}if(!T())cur=tables[0].id;render();ssTransferIn();
 if('serviceWorker' in navigator&&location.protocol.startsWith('http')){navigator.serviceWorker.register('sw.js').catch(function(){})}
+window.__tpFx={FXH:FXH,put:fxPut};
 })();
-</script><script src="./news-lite.js" defer></script>
+</script><script src="./news-lite.js" defer></script><script src="./table-pad__syntax-blocks.js" defer></script>
 <!-- TABLEPAD_TRANSLATION_PANEL -->
 <style>
 #tpTranslateLauncher{position:fixed;right:12px;bottom:170px;z-index:9998;background:#4A9EFF;color:#fff;border:0;border-radius:999px;padding:12px 16px;font-weight:700;box-shadow:0 3px 12px #0006}
