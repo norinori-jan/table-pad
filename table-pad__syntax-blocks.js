@@ -23,12 +23,16 @@
       if (v === '' || !isFinite(n) || Math.floor(n) !== n || n < p.min || n > p.max) { r.ok = false; r.err = p.label + 'は' + p.min + '〜' + p.max + 'の整数にしてください'; r.v = String(p.def); }
     } else if (p.type === 'url') {
       if (!/^https?:\/\/[^\s'"`$\\]+$/.test(v)) { r.ok = false; r.err = p.label + 'は http:// か https:// で始まる、空白のない文字列にしてください'; r.v = String(p.def); }
+    } else if (p.type === 'var') {
+      if (!/^[A-Za-z_$][A-Za-z0-9_$]*$/.test(v)) { r.ok = false; r.err = p.label + 'は英数字と _ だけ（先頭は英字）にしてください'; r.v = String(p.def); }
+    } else if (p.type === 'urls') {
+      if (!/^https?:\/\/[^\s"'`\\]+$/.test(v)) { r.ok = false; r.err = p.label + 'は http:// か https:// で始まる、空白のない文字列にしてください'; r.v = String(p.def); }
     } else if (p.type === 'id') {
       if (!ID_RE.test(v)) { r.ok = false; r.err = p.label + 'は文字・数字・_ . - * だけにしてください'; r.v = String(p.def); }
     } else if (p.type === 'sel') {
       var okv = (p.opts || []).some(function (o) { return (Array.isArray(o) ? o[0] : o) === v; });
       if (!okv) { r.ok = false; r.err = p.label + 'が選択肢にありません'; r.v = String(p.def); }
-    } else if (p.type === 'text' || p.type === 'sh' || p.type === 'raw') {
+    } else if (p.type === 'text' || p.type === 'sh' || p.type === 'raw' || p.type === 'str') {
       if (v === '' && !p.empty) { r.ok = false; r.err = p.label + 'が空です'; r.v = String(p.def); }
       if (v.length > 300) { r.ok = false; r.err = p.label + 'は300文字までです'; r.v = String(p.def); }
     }
@@ -36,6 +40,7 @@
   }
   function conv(p, v) {
     if (p.type === 'sh' || p.type === 'url') return v === '' ? '' : /^[A-Za-z0-9_.\/~=:@%+,-]+$/.test(v) ? v : shq(v);
+    if (p.type === 'str' || p.type === 'urls') return JSON.stringify(v);
     if (p.type === 'text') return sq(v);
     return v;
   }
@@ -266,6 +271,39 @@
     blocks: []
   };
 
+
+  var PY = {
+    id: 'py', name: 'Python', note: 'この画面では実行しません。コピーして .py ファイルに貼り、python3 で動かします。標準ライブラリだけで動く形にしています。鍵やパスワードはコードに書かず、環境変数から読みます。',
+    tpls: [
+      { id: 'p1', t: 'ファイルを1行ずつ読む', params: [P('f', 'ファイル', 'str', 'app.log')], out: 'with open({f}, encoding="utf-8") as fp:\n    for i, line in enumerate(fp, 1):\n        line = line.rstrip("\\n")\n        print(i, line)' },
+      { id: 'p2', t: '条件に合う行だけ数える', params: [P('f', 'ファイル', 'str', 'app.log'), P('w', '探す文字', 'str', 'ERROR')], out: 'count = 0\nwith open({f}, encoding="utf-8") as fp:\n    for line in fp:\n        if {w} in line:\n            count += 1\nprint(count)' },
+      { id: 'p3', t: 'CSVを読んで列ごとに使う', params: [P('f', 'CSVファイル', 'str', 'list.csv'), P('c', '列名', 'str', 'Name')], out: 'import csv\n\nwith open({f}, encoding="utf-8-sig", newline="") as fp:\n    for row in csv.DictReader(fp):\n        print(row[{c}])' },
+      { id: 'p4', t: 'JSONを読む', params: [P('f', 'JSONファイル', 'str', 'data.json')], out: 'import json\n\nwith open({f}, encoding="utf-8") as fp:\n    data = json.load(fp)\nprint(type(data), len(data))' },
+      { id: 'p5', t: 'N回くり返す', params: [P('n', '回数', 'num', 5, { min: 1, max: 100000 })], out: 'for i in range({n}):\n    print(i + 1)' },
+      { id: 'p6', t: '値ごとの件数を数える', params: [P('f', 'ファイル', 'str', 'access.log'), P('n', '何列目（1から）', 'num', 1, { min: 1, max: 99 })], out: 'from collections import Counter\n\ncounter = Counter()\nwith open({f}, encoding="utf-8") as fp:\n    for line in fp:\n        parts = line.split()\n        if len(parts) >= {n}:\n            counter[parts[{n} - 1]] += 1\nfor key, cnt in counter.most_common(10):\n    print(cnt, key)' },
+      { id: 'p7', t: 'APIを呼んでJSONを受け取る', params: [P('u', 'URL', 'urls', 'https://example.com/api'), P('t', '待つ秒数', 'num', 10, { min: 1, max: 120 })], out: 'import json\nimport urllib.request\n\nreq = urllib.request.Request({u}, headers={"Accept": "application/json"})\nwith urllib.request.urlopen(req, timeout={t}) as res:\n    data = json.loads(res.read().decode("utf-8"))\nprint(data)' },
+      { id: 'p8', t: 'ファイルに書き出す', params: [P('f', 'ファイル', 'str', 'out.txt'), P('m', '書き込み方', 'sel', 'w', { opts: [['w', '新しく作る（同名は上書き）'], ['a', '末尾に足す']] })], out: 'lines = ["one", "two"]\nwith open({f}, "{m}", encoding="utf-8") as fp:\n    for line in lines:\n        fp.write(line + "\\n")' },
+      { id: 'p9', t: 'エラーを受けて続ける（try）', params: [P('f', 'ファイル', 'str', 'maybe.txt')], out: 'try:\n    with open({f}, encoding="utf-8") as fp:\n        text = fp.read()\nexcept FileNotFoundError:\n    print("ファイルがありません")\nelse:\n    print(len(text))' },
+      { id: 'p10', t: '日付の差（日数）', params: [P('a', '開始 YYYY-MM-DD', 'str', '2026-12-01'), P('b', '終了 YYYY-MM-DD', 'str', '2026-12-07')], out: 'from datetime import date\n\na = date.fromisoformat({a})\nb = date.fromisoformat({b})\nprint((b - a).days)' },
+      { id: 'p11', t: '環境変数から値を読む（鍵は書かない）', params: [P('k', '変数名', 'var', 'API_KEY')], out: 'import os\n\nvalue = os.environ.get("{k}")\nif not value:\n    raise SystemExit("{k} が設定されていません")' }
+    ], blocks: []
+  };
+  var JS = {
+    id: 'js', name: 'JavaScript', note: 'この画面では実行しません。ブラウザーの開発者ツールの Console か、Node.js で動かします。鍵やパスワードはコードに書きません。',
+    tpls: [
+      { id: 'j1', t: 'N回くり返す', params: [P('n', '回数', 'num', 5, { min: 1, max: 100000 })], out: 'for (let i = 0; i < {n}; i++) {\n  console.log(i + 1);\n}' },
+      { id: 'j2', t: '配列を加工する（絞る→変える）', params: [P('a', '配列の名前', 'var', 'items'), P('c', '条件', 'raw', 'x > 10'), P('e', '変え方', 'raw', 'x * 2')], out: 'const result = {a}\n  .filter((x) => {c})\n  .map((x) => {e});\nconsole.log(result);' },
+      { id: 'j3', t: '合計を出す', params: [P('a', '配列の名前', 'var', 'numbers')], out: 'const total = {a}.reduce((sum, x) => sum + x, 0);\nconsole.log(total);' },
+      { id: 'j4', t: 'APIを呼んでJSONを受け取る（fetch）', params: [P('u', 'URL', 'urls', 'https://example.com/api')], out: 'async function load() {\n  const res = await fetch({u});\n  if (!res.ok) throw new Error("HTTP " + res.status);\n  return await res.json();\n}\nload().then(console.log).catch(console.error);' },
+      { id: 'j5', t: 'ファイルを読む（Node.js）', params: [P('f', 'ファイル', 'str', 'app.log')], out: 'const fs = require("fs");\n\nconst text = fs.readFileSync({f}, "utf8");\nfor (const line of text.split(/\\r?\\n/)) {\n  console.log(line);\n}' },
+      { id: 'j6', t: 'localStorage に保存して読む', params: [P('k', '保存名', 'str', 'my-key')], out: 'const KEY = {k};\ntry {\n  localStorage.setItem(KEY, JSON.stringify({ n: 1 }));\n  const data = JSON.parse(localStorage.getItem(KEY) || "null");\n  console.log(data);\n} catch (e) {\n  console.error(e);\n}' },
+      { id: 'j7', t: 'ボタンを押したら動かす', params: [P('i', 'ボタンのid', 'str', 'btn')], out: 'const btn = document.getElementById({i});\nbtn.addEventListener("click", () => {\n  console.log("clicked");\n});' },
+      { id: 'j8', t: '日付を整える', params: [], out: 'const d = new Date();\nconst pad = (n) => String(n).padStart(2, "0");\nconst text = d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());\nconsole.log(text);' },
+      { id: 'j9', t: 'エラーを受けて続ける（try / catch）', params: [], out: 'const text = \'{"a":1}\';\ntry {\n  const data = JSON.parse(text);\n  console.log(data);\n} catch (e) {\n  console.error("JSONとして読めません:", e.message);\n}' },
+      { id: 'j10', t: '値ごとの件数を数える', params: [P('a', '配列の名前', 'var', 'items')], out: 'const counts = {};\nfor (const x of {a}) {\n  counts[x] = (counts[x] || 0) + 1;\n}\nconsole.log(counts);' }
+    ], blocks: []
+  };
+
   var RXC = [['\\d', '数字'], ['[A-Za-z]', '英字'], ['[A-Za-z0-9]', '英数字'], ['[ぁ-ん]', 'ひらがな'], ['[ァ-ヶー]', 'カタカナ'], ['[一-龠]', '漢字'], ['\\s', '空白'], ['.', '任意の1文字']];
   var RXQ = [['', '1回'], ['?', '0回か1回'], ['*', '0回以上'], ['+', '1回以上'], ['N', 'ちょうどN回'], ['NM', 'N回〜M回']];
   function rxEsc(s) { return String(s).replace(/[.*+?^${}()|[\]\\\/]/g, '\\$&'); }
@@ -298,7 +336,7 @@
     ]
   };
 
-  var LANGS = [PS, SQL, FX, GIT, LIN, DK, CURL, RX];
+  var LANGS = [PS, SQL, FX, GIT, LIN, DK, CURL, PY, JS, RX];
 
   /* ---------- 組み立て ---------- */
   function mapOf(params, vals, errs) {
@@ -316,7 +354,8 @@
     if (d.dyn) return d.dyn(m, vals);
     if (d.build) return d.build(m);
     if (d.fixed != null) return d.fixed;
-    return (d.out || '').replace(/\{([A-Za-z0-9_#]+)\}/g, function (w, k) { return m[k] != null ? m[k] : w; }).replace(/ {2,}/g, ' ').replace(/ +$/, '');
+    var raw = (d.out || '').replace(/\{([A-Za-z0-9_#]+)\}/g, function (w, k) { return m[k] != null ? m[k] : w; });
+    return /\n/.test(raw) ? raw : raw.replace(/ {2,}/g, ' ').replace(/ +$/, '');
   }
   function buildTpl(L, d, vals) { var errs = []; var t = partText(d, vals, errs); return { text: t, errs: errs }; }
 
@@ -466,11 +505,11 @@
 
   function current(L) {
     if (S.mode === 'tpl') {
-      if (L.dynamic && S.tpl.fx > 0) { var rd = L.tpls[S.tpl.fx - 1]; var rr = buildTpl(L, rd, S.vals['fx:' + rd.id] || defVals(rd)); return { text: rr.text ? '=' + rr.text : '', errs: rr.errs, warn: false }; }
-      if (L.dynamic) { var v = S.vals.fx_tpl || { fn: 'SUM' }; var e = []; var t = partText(L.blocks[0], v, e); return { text: t ? '=' + t : '', errs: e, warn: false }; }
-      var idx = S.tpl[L.id] || 0; var d = L.tpls[idx] || L.tpls[0]; var r = buildTpl(L, d, S.vals[L.id + ':' + d.id] || defVals(d)); r.warn = !!d.warn; return r;
+      if (L.dynamic && S.tpl.fx > 0) { var rd = L.tpls[S.tpl.fx - 1]; var rr = buildTpl(L, rd, S.vals['fx:' + rd.id] || defVals(rd)); return { text: rr.text ? '=' + rr.text : '', errs: rr.errs, warn: false, title: rd.t }; }
+      if (L.dynamic) { var v = S.vals.fx_tpl || { fn: 'SUM' }; var e = []; var t = partText(L.blocks[0], v, e); return { text: t ? '=' + t : '', errs: e, warn: false, title: '関数 ' + (v.fn || 'SUM') }; }
+      var idx = S.tpl[L.id] || 0; var d = L.tpls[idx] || L.tpls[0]; var r = buildTpl(L, d, S.vals[L.id + ':' + d.id] || defVals(d)); r.warn = !!d.warn; r.title = d.t; return r;
     }
-    return buildChain(L, chainOf(L));
+    var rc = buildChain(L, chainOf(L)); rc.title = 'ブロック組み立て（' + chainOf(L).length + '個）'; return rc;
   }
   function result() {
     var L = curL(), r = current(L), el = body.querySelector('#sbkResult');
@@ -479,6 +518,7 @@
     if (r.warn) h += '<div class="sbk-warn">⚠ 戻しにくい操作を含みます。対象と範囲を確かめてから使います。</div>';
     h += '<div class="sbk-row"><button type="button" class="on" data-act="copy"' + (r.text ? '' : ' disabled') + '>コピー</button>';
     if (L.id === 'fx' && r.text) h += '<button type="button" data-act="put">セルに入れる</button>';
+    h += '<button type="button" data-act="hist"' + (r.text ? '' : ' disabled') + '>表に保存</button><button type="button" data-act="openhist">履歴の表を開く</button>';
     h += '<span class="sbk-note" id="sbkMsg"></span></div>';
     if (L.rx) {
       h += '<div class="sbk-card"><label class="sbk-note" for="sbkRxT">試す文章</label><textarea id="sbkRxT" spellcheck="false">' + esc(S.rxText != null ? S.rxText : RXTEST) + '</textarea><div class="sbk-row"><label class="sbk-note"><input type="checkbox" id="sbkRxI"' + (S.rxI ? ' checked' : '') + '> 大文字小文字を区別しない</label></div><div id="sbkRxR" style="white-space:pre-wrap;overflow-wrap:anywhere;margin-top:6px"></div></div>';
@@ -525,6 +565,8 @@
     if (a === 'up' && i > 0) { var t = ch[i]; ch[i] = ch[i - 1]; ch[i - 1] = t; render(); return; }
     if (a === 'dn' && i < ch.length - 1) { var t2 = ch[i]; ch[i] = ch[i + 1]; ch[i + 1] = t2; render(); return; }
     if (a === 'copy') { var tx = body.querySelector('#sbkResult').dataset.text; if (tx) copy(tx); return; }
+    if (a === 'hist') { var rs = current(L); var d0 = new Date(), p2 = function (n) { return ('0' + n).slice(-2); }; var ts = d0.getFullYear() + '-' + p2(d0.getMonth() + 1) + '-' + p2(d0.getDate()) + ' ' + p2(d0.getHours()) + ':' + p2(d0.getMinutes()); var outText = (L.id === 'fx' ? '式：' : '') + rs.text; try { if (rs.text && window.__tpFx && window.__tpFx.addHist && window.__tpFx.addHist([ts, L.name, rs.title || '', outText])) flash('「構文履歴」の表に保存しました'); else flash('保存できませんでした'); } catch (_) { flash('保存できませんでした'); } return; }
+    if (a === 'openhist') { try { if (window.__tpFx && window.__tpFx.openHist && window.__tpFx.openHist()) dlg.close(); else flash('まだ履歴がありません'); } catch (_) { } return; }
     if (a === 'put') { var tx2 = body.querySelector('#sbkResult').dataset.text; try { if (window.__tpFx && typeof window.__tpFx.put === 'function') { window.__tpFx.put(tx2, false); flash('セルに入れました'); dlg.close(); } else { copy(tx2); flash('コピーしました。セルに貼ってください'); } } catch (_) { copy(tx2); } return; }
   }
   function setVal(t, scope) {

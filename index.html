@@ -3551,6 +3551,7 @@ $('tb').addEventListener('input',e=>{if(e.target.tagName==='INPUT')fxAfterInput(
 load();setTimeout(()=>pullInbox(false),600);if(!tables.length){const t=mk('はじめての表',4,3);t.d[0]=['項目','内容','メモ'];tables.push(t);cur=t.id;save()}if(!T())cur=tables[0].id;render();ssTransferIn();
 if('serviceWorker' in navigator&&location.protocol.startsWith('http')){navigator.serviceWorker.register('sw.js').catch(function(){})}
 window.__tpFx={FXH:FXH,put:fxPut};
+window.__tpFx={FXH:FXH,put:fxPut,addHist:function(row){let t=tables.find(x=>x.title==='構文履歴');if(!t){t=mk('構文履歴',1,4);t.d[0]=['日時','言語','用途','出力'];tables.push(t)}t.d.push(row.map(String));t.at=Date.now();save();try{render()}catch(e){}return true},openHist:function(){const t=tables.find(x=>x.title==='構文履歴');if(!t)return false;cur=t.id;hist=[];sel={r:0,c:0};save();VIEW='t';render();return true}};
 })();
 </script><script src="./news-lite.js" defer></script><script src="./table-pad__syntax-blocks.js" defer></script>
 <!-- TABLEPAD_TRANSLATION_PANEL -->
