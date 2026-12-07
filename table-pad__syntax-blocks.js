@@ -21,6 +21,8 @@
     if (p.type === 'num') {
       var n = Number(v);
       if (v === '' || !isFinite(n) || Math.floor(n) !== n || n < p.min || n > p.max) { r.ok = false; r.err = p.label + 'は' + p.min + '〜' + p.max + 'の整数にしてください'; r.v = String(p.def); }
+    } else if (p.type === 'url') {
+      if (!/^https?:\/\/[^\s'"`$\\]+$/.test(v)) { r.ok = false; r.err = p.label + 'は http:// か https:// で始まる、空白のない文字列にしてください'; r.v = String(p.def); }
     } else if (p.type === 'id') {
       if (!ID_RE.test(v)) { r.ok = false; r.err = p.label + 'は文字・数字・_ . - * だけにしてください'; r.v = String(p.def); }
     } else if (p.type === 'sel') {
@@ -33,7 +35,7 @@
     return r;
   }
   function conv(p, v) {
-    if (p.type === 'sh') return v === '' ? '' : /^[A-Za-z0-9_.\/~=:@%+,-]+$/.test(v) ? v : shq(v);
+    if (p.type === 'sh' || p.type === 'url') return v === '' ? '' : /^[A-Za-z0-9_.\/~=:@%+,-]+$/.test(v) ? v : shq(v);
     if (p.type === 'text') return sq(v);
     return v;
   }
@@ -142,6 +144,26 @@
     ]
   };
 
+
+  var R = function (id, t, params, out) { return { id: id, t: t, params: params, out: out }; };
+  var RW = function (k, label, def) { return P(k, label, 'raw', def, { empty: false }); };
+  FX.tpls = [
+    R('x1', '条件に合う合計（SUMIF）', [RW('r', '条件の範囲', 'A2:A9'), RW('c', '条件', '"営業"'), RW('s', '合計する範囲', 'B2:B9')], 'SUMIF({r}, {c}, {s})'),
+    R('x2', '2つの条件に合う合計（SUMIFS）', [RW('s', '合計する範囲', 'C2:C9'), RW('r1', '条件の範囲1', 'A2:A9'), RW('c1', '条件1', '"営業"'), RW('r2', '条件の範囲2', 'B2:B9'), RW('c2', '条件2', '">=100"')], 'SUMIFS({s}, {r1}, {c1}, {r2}, {c2})'),
+    R('x3', '条件に合う件数（COUNTIF）', [RW('r', '範囲', 'A2:A9'), RW('c', '条件', '"営業"')], 'COUNTIF({r}, {c})'),
+    R('x4', '重複の目印', [RW('r', '範囲', 'A$2:A$9'), RW('c', 'このセル', 'A2')], 'IF(COUNTIF({r}, {c}) > 1, "重複", "")'),
+    R('x5', '順位をつける', [RW('v', '値のセル', 'B2'), RW('r', '範囲', 'B$2:B$9')], 'RANK({v}, {r}, 0)'),
+    R('x6', '見つからないとき空にする検索（VLOOKUP）', [RW('k', '探す値', 'A2'), RW('r', '表の範囲', 'E$2:G$20'), RW('n', '返す列の番号', '2')], 'IFERROR(VLOOKUP({k}, {r}, {n}, FALSE), "")'),
+    R('x7', '検索して返す（XLOOKUP）', [RW('k', '探す値', 'A2'), RW('f', '探す範囲', 'E$2:E$20'), RW('r', '返す範囲', 'F$2:F$20')], 'XLOOKUP({k}, {f}, {r}, "なし")'),
+    R('x8', '税込み金額', [RW('v', '税抜きのセル', 'B2'), RW('t', '税率', '0.1')], 'ROUND({v} * (1 + {t}), 0)'),
+    R('x9', '達成率（0で割らない）', [RW('a', '実績', 'B2'), RW('b', '目標', 'C2')], 'IFERROR({a} / {b}, 0)'),
+    R('x10', '前月比の増減率', [RW('n', '今月', 'C2'), RW('p', '前月', 'B2')], 'IFERROR(({n} - {p}) / {p}, 0)'),
+    R('x11', '年齢・経過年', [RW('d', '開始日のセル', 'B2')], 'DATEDIF({d}, TODAY(), "Y")'),
+    R('x12', '月末の日付', [RW('d', '日付のセル', 'B2')], 'EOMONTH({d}, 0)'),
+    R('x13', '平均との差', [RW('v', '値のセル', 'B2'), RW('r', '範囲', 'B$2:B$9')], '{v} - AVERAGE({r})'),
+    R('x14', '空のとき別の値', [RW('c', 'セル', 'B2'), RW('a', '空のときの値', '0')], 'IF(ISBLANK({c}), {a}, {c})')
+  ];
+
   var GIT = {
     id: 'git', name: 'Git', join: ' && ', note: 'push・reset・clean など、戻しにくい操作には ⚠ をつけています。実行の前に、git status で今の状態を確かめます。',
     tpls: [
@@ -199,6 +221,51 @@
     ]
   };
 
+
+  var DK = {
+    id: 'dk', name: 'Docker', note: 'この画面では実行しません。rm・prune・down のように消す操作には ⚠ をつけています。ポートは、自分のPCだけに開く（127.0.0.1）のが既定です。鍵やパスワードは入力しないでください。',
+    tpls: [
+      { id: 'd1', t: '動いているコンテナ', params: [P('a', '範囲', 'sel', '', { opts: [['', '動いているものだけ'], ['-a', 'すべて']], empty: true })], out: 'docker ps {a}' },
+      { id: 'd2', t: 'ログの末尾を見る', params: [P('c', 'コンテナ名', 'sh', 'web'), P('n', '行数', 'num', 100, { min: 1, max: 100000 })], out: 'docker logs --tail {n} {c}' },
+      { id: 'd3', t: '中に入る（シェル）', params: [P('c', 'コンテナ名', 'sh', 'web'), P('sh', 'シェル', 'sel', 'sh', { opts: ['sh', 'bash'] })], out: 'docker exec -it {c} {sh}' },
+      { id: 'd4', t: 'イメージの一覧', params: [], out: 'docker images' },
+      { id: 'd5', t: 'リソースの使用状況', params: [], out: 'docker stats --no-stream' },
+      { id: 'd6', t: 'ディスクの使用量', params: [], out: 'docker system df' },
+      { id: 'd7', t: '詳細を見る（inspect）', params: [P('c', 'コンテナまたはイメージ', 'sh', 'web')], out: 'docker inspect {c}' },
+      { id: 'd8', t: 'イメージを作る（build）', params: [P('t', 'タグ名', 'sh', 'myapp:1.0'), P('p', 'フォルダー', 'sh', '.')], out: 'docker build -t {t} {p}' },
+      { id: 'd9', t: 'compose で起動', params: [], out: 'docker compose up -d' },
+      { id: 'd10', t: 'compose のログ', params: [P('n', '行数', 'num', 100, { min: 1, max: 100000 })], out: 'docker compose logs --tail {n}' },
+      { id: 'd11', t: '止める（stop）', params: [P('c', 'コンテナ名', 'sh', 'web')], out: 'docker stop {c}' },
+      { id: 'd12', t: 'コンテナを消す（rm）', warn: true, params: [P('c', 'コンテナ名', 'sh', 'web')], out: 'docker rm {c}' },
+      { id: 'd13', t: 'compose を止めて消す（down）', warn: true, params: [], out: 'docker compose down' },
+      { id: 'd14', t: '使っていないものを消す（prune）', warn: true, params: [], out: 'docker system prune' }
+    ],
+    blocks: [
+      { id: 'k_flag', kind: 'opt', t: '実行の形（-d / --rm / -it）', params: [P('f', '形', 'sel', '-d', { opts: [['-d', '-d（裏で動かす）'], ['--rm', '--rm（終わったら消す）'], ['-it', '-it（対話）']] })], out: '{f}' },
+      { id: 'k_name', kind: 'opt', t: '名前をつける（--name）', params: [P('n', '名前', 'id', 'web')], out: '--name {n}' },
+      { id: 'k_port', kind: 'opt', t: 'ポートをつなぐ（-p）', params: [P('b', '公開の範囲', 'sel', '127.0.0.1:', { opts: [['127.0.0.1:', '自分のPCだけ'], ['', '外からも見える']], empty: true }), P('h', 'PC側のポート', 'num', 8080, { min: 1, max: 65535 }), P('c', 'コンテナ側のポート', 'num', 80, { min: 1, max: 65535 })], out: '-p {b}{h}:{c}' },
+      { id: 'k_vol', kind: 'opt', t: 'フォルダーをつなぐ（-v）', params: [P('h', 'PC側のフォルダー', 'sh', './data'), P('c', 'コンテナ側のフォルダー', 'sh', '/data'), P('m', '書き込み', 'sel', '', { opts: [['', '書ける'], [':ro', '読むだけ']], empty: true })], build: function (m) { return '-v ' + shq(m['h#raw'] + ':' + m['c#raw'] + m.m); } },
+      { id: 'k_env', kind: 'opt', t: '環境変数（-e）※鍵は入れない', params: [P('k', '名前', 'id', 'TZ'), P('v', '値', 'sh', 'Asia/Tokyo')], build: function (m) { return '-e ' + shq(m['k#raw'] + '=' + m['v#raw']); } },
+      { id: 'k_rs', kind: 'opt', t: '再起動の方針（--restart）', params: [P('r', '方針', 'sel', 'unless-stopped', { opts: ['no', 'on-failure', 'unless-stopped', 'always'] })], out: '--restart {r}' },
+      { id: 'k_img', kind: 'image', t: 'イメージ（必須）', params: [P('i', 'イメージ名', 'sh', 'nginx:latest')], out: '{i}' },
+      { id: 'k_cmd', kind: 'cmd', t: '起動時のコマンド（1語）', params: [P('c', 'コマンド', 'sh', 'sh')], out: '{c}' }
+    ]
+  };
+  var CURL = {
+    id: 'curl', name: 'curl', note: 'この画面では実行しません。鍵・トークン・パスワードは、ここに入力しないでください。自分の管理していない相手には、むやみに送りません。',
+    tpls: [
+      { id: 'u1', t: '中身を取得する（GET）', params: [P('u', 'URL', 'url', 'https://example.com')], out: 'curl -sS {u}' },
+      { id: 'u2', t: 'ヘッダーだけ見る', params: [P('u', 'URL', 'url', 'https://example.com')], out: 'curl -sSI {u}' },
+      { id: 'u3', t: 'ステータスコードだけ見る', params: [P('u', 'URL', 'url', 'https://example.com')], out: "curl -sS -o /dev/null -w '%{http_code}\\n' {u}" },
+      { id: 'u4', t: '転送先をたどって、かかった時間を見る', params: [P('u', 'URL', 'url', 'https://example.com')], out: "curl -sS -L -o /dev/null -w '%{url_effective} %{time_total}s\\n' {u}" },
+      { id: 'u5', t: 'ファイルをダウンロード', params: [P('u', 'URL', 'url', 'https://example.com/file.zip'), P('f', '保存名', 'sh', 'file.zip')], out: 'curl -fL -o {f} {u}' },
+      { id: 'u6', t: 'JSON を送る（POST）', params: [P('u', 'URL', 'url', 'https://example.com/api'), P('b', 'JSON', 'sh', '{"name":"test"}')], out: "curl -sS -X POST {u} -H 'Content-Type: application/json' -d {b}" },
+      { id: 'u7', t: '応答を見やすく整える（jq）', params: [P('u', 'URL', 'url', 'https://example.com/api')], out: 'curl -sS {u} | jq .' },
+      { id: 'u8', t: '証明書の情報を見る', params: [P('u', 'URL', 'url', 'https://example.com')], out: 'curl -svI {u} 2>&1 | grep -iE "subject|expire|issuer"' }
+    ],
+    blocks: []
+  };
+
   var RXC = [['\\d', '数字'], ['[A-Za-z]', '英字'], ['[A-Za-z0-9]', '英数字'], ['[ぁ-ん]', 'ひらがな'], ['[ァ-ヶー]', 'カタカナ'], ['[一-龠]', '漢字'], ['\\s', '空白'], ['.', '任意の1文字']];
   var RXQ = [['', '1回'], ['?', '0回か1回'], ['*', '0回以上'], ['+', '1回以上'], ['N', 'ちょうどN回'], ['NM', 'N回〜M回']];
   function rxEsc(s) { return String(s).replace(/[.*+?^${}()|[\]\\\/]/g, '\\$&'); }
@@ -231,7 +298,7 @@
     ]
   };
 
-  var LANGS = [PS, SQL, FX, GIT, LIN, RX];
+  var LANGS = [PS, SQL, FX, GIT, LIN, DK, CURL, RX];
 
   /* ---------- 組み立て ---------- */
   function mapOf(params, vals, errs) {
@@ -249,7 +316,7 @@
     if (d.dyn) return d.dyn(m, vals);
     if (d.build) return d.build(m);
     if (d.fixed != null) return d.fixed;
-    return (d.out || '').replace(/\{([A-Za-z0-9_#]+)\}/g, function (_, k) { return m[k] != null ? m[k] : ''; }).replace(/ {2,}/g, ' ').replace(/ +$/, '');
+    return (d.out || '').replace(/\{([A-Za-z0-9_#]+)\}/g, function (w, k) { return m[k] != null ? m[k] : w; }).replace(/ {2,}/g, ' ').replace(/ +$/, '');
   }
   function buildTpl(L, d, vals) { var errs = []; var t = partText(d, vals, errs); return { text: t, errs: errs }; }
 
@@ -281,6 +348,13 @@
         errs = errs.concat(e);
       });
       return { text: x ? '=' + x : '', errs: errs, warn: false };
+    }
+    if (L.id === 'dk') {
+      var o2 = { opt: [], image: [], cmd: [] };
+      chain.forEach(function (c) { var e = []; o2[c.d.kind].push(partText(c.d, c.vals, e)); errs = errs.concat(e); });
+      if (!o2.image.length) errs.push('イメージのブロックが必要です');
+      if (o2.image.length > 1) errs.push('イメージは1つだけにしてください');
+      return { text: ['docker run'].concat(o2.opt, o2.image.slice(0, 1), o2.cmd.slice(0, 1)).join(' '), errs: errs, warn: false };
     }
     var parts = [];
     chain.forEach(function (c, i) {
@@ -337,7 +411,8 @@
     h += '<div class="sbk-tabs" role="tablist">' + LANGS.map(function (l) { return '<button type="button" data-act="lang" data-v="' + l.id + '" class="' + (l.id === S.lang ? 'on' : '') + '">' + esc(l.name) + '</button>'; }).join('') + '</div>';
     var hasTpl = L.tpls.length > 0 || L.dynamic;
     if (L.dynamic) S.mode = S.mode === 'tpl' ? 'tpl' : 'blk';
-    h += '<div class="sbk-tabs"><button type="button" data-act="mode" data-v="tpl" class="' + (S.mode === 'tpl' ? 'on' : '') + '">型に当てはめる</button><button type="button" data-act="mode" data-v="blk" class="' + (S.mode === 'blk' ? 'on' : '') + '">ブロックを積む</button></div>';
+    if (!L.blocks.length) S.mode = 'tpl';
+    if (L.blocks.length) h += '<div class="sbk-tabs"><button type="button" data-act="mode" data-v="tpl" class="' + (S.mode === 'tpl' ? 'on' : '') + '">型に当てはめる</button><button type="button" data-act="mode" data-v="blk" class="' + (S.mode === 'blk' ? 'on' : '') + '">ブロックを積む</button></div>';
     h += '<div class="sbk-note">' + esc(L.note) + '</div>';
     if (S.mode === 'tpl') h += tplHtml(L); else h += blkHtml(L);
     h += '<div id="sbkResult"></div>';
@@ -348,17 +423,22 @@
     if (L.dynamic) return null;
     return L.tpls;
   }
+  function fxPick(L, idx) {
+    return '<div class="sbk-card"><label class="sbk-note" for="sbkTplSel">作りかた</label><select id="sbkTplSel" style="width:100%"><option value="0"' + (idx === 0 ? ' selected' : '') + '>関数を自分で選ぶ</option>' + L.tpls.map(function (t, i) { return '<option value="' + (i + 1) + '"' + (i + 1 === idx ? ' selected' : '') + '>よくある形：' + esc(t.t) + '</option>'; }).join('') + '</select></div>';
+  }
   function tplHtml(L) {
     var h = '';
-    if (L.dynamic) {
+    if (L.dynamic && !(S.tpl.fx > 0)) {
       var key = 'fx_tpl'; if (!S.vals[key]) S.vals[key] = { fn: 'SUM' };
       var d = L.blocks[0], vals = S.vals[key];
+      h += fxPick(L, 0);
       h += '<div class="sbk-card"><div class="sbk-f" data-scope="fxt">' + plist(d, vals).map(function (p) { return fieldHtml(p, vals[p.k] != null ? vals[p.k] : p.def, 'tv', 0); }).join('') + '</div></div>';
       var row = fxSyn(vals.fn); if (row) h += '<div class="sbk-note">' + esc(row[2]) + '：' + esc(row[3]) + '　例 ' + esc(row[4]) + '</div>';
       return h;
     }
-    var idx = S.tpl[L.id] || 0; if (idx >= L.tpls.length) idx = 0;
-    h += '<div class="sbk-card"><label class="sbk-note" for="sbkTplSel">型を選ぶ</label><select id="sbkTplSel" style="width:100%">' + L.tpls.map(function (t, i) { return '<option value="' + i + '"' + (i === idx ? ' selected' : '') + '>' + esc((t.warn ? '⚠ ' : '') + t.t) + '</option>'; }).join('') + '</select></div>';
+    var idx = S.tpl[L.id] || 0; if (L.dynamic) idx = Math.max(0, idx - 1);
+    if (idx >= L.tpls.length) idx = 0;
+    if (L.dynamic) h += fxPick(L, idx + 1); else h += '<div class="sbk-card"><label class="sbk-note" for="sbkTplSel">型を選ぶ</label><select id="sbkTplSel" style="width:100%">' + L.tpls.map(function (t, i) { return '<option value="' + i + '"' + (i === idx ? ' selected' : '') + '>' + esc((t.warn ? '⚠ ' : '') + t.t) + '</option>'; }).join('') + '</select></div>';
     var d = L.tpls[idx]; var key = L.id + ':' + d.id; if (!S.vals[key]) S.vals[key] = defVals(d);
     if (plist(d).length) h += '<div class="sbk-card"><div class="sbk-f">' + plist(d).map(function (p) { return fieldHtml(p, S.vals[key][p.k] != null ? S.vals[key][p.k] : p.def, 'tv', 0); }).join('') + '</div></div>';
     return h;
@@ -386,6 +466,7 @@
 
   function current(L) {
     if (S.mode === 'tpl') {
+      if (L.dynamic && S.tpl.fx > 0) { var rd = L.tpls[S.tpl.fx - 1]; var rr = buildTpl(L, rd, S.vals['fx:' + rd.id] || defVals(rd)); return { text: rr.text ? '=' + rr.text : '', errs: rr.errs, warn: false }; }
       if (L.dynamic) { var v = S.vals.fx_tpl || { fn: 'SUM' }; var e = []; var t = partText(L.blocks[0], v, e); return { text: t ? '=' + t : '', errs: e, warn: false }; }
       var idx = S.tpl[L.id] || 0; var d = L.tpls[idx] || L.tpls[0]; var r = buildTpl(L, d, S.vals[L.id + ':' + d.id] || defVals(d)); r.warn = !!d.warn; return r;
     }
@@ -425,6 +506,7 @@
     if (L.id === 'ps') return [mk('src_gci'), mk('st_sort', { prop: 'LastWriteTime' }), mk('st_first'), mk('st_sel', { props: 'FullName, Length, LastWriteTime' })];
     if (L.id === 'sql') return [mk('b_sel'), mk('b_from'), mk('b_where'), mk('b_order'), mk('b_limit')];
     if (L.id === 'fx') return [mk('f_fn', { fn: 'AVERAGE' }), mk('f_round', { n: 1 }), mk('f_err')];
+    if (L.id === 'dk') return [mk('k_flag'), mk('k_name'), mk('k_port'), mk('k_rs'), mk('k_img')];
     if (L.id === 'git') return [mk('gb_status'), mk('gb_add'), mk('gb_commit')];
     if (L.id === 'lin') return [mk('lb_cat'), mk('lb_grep'), mk('lb_awk', { c: 11 }), mk('lb_sort'), mk('lb_uniq'), mk('lb_rn'), mk('lb_head', { n: 10 })];
     return [mk('x_start'), mk('x_cls', { c: '\\d', q: 'N', n: 3 }), mk('x_lit', { s: '-' }), mk('x_cls', { c: '\\d', q: 'N', n: 4 }), mk('x_end')];
@@ -448,6 +530,7 @@
   function setVal(t, scope) {
     var L = curL(), k = t.getAttribute('data-' + scope), i = Number(t.getAttribute('data-i')), val = t.value;
     if (scope === 'tv') {
+      if (L.dynamic && S.tpl.fx > 0) { var rd2 = L.tpls[S.tpl.fx - 1]; (S.vals['fx:' + rd2.id] || (S.vals['fx:' + rd2.id] = defVals(rd2)))[k] = val; return false; }
       if (L.dynamic) { var f = S.vals.fx_tpl || (S.vals.fx_tpl = { fn: 'SUM' }); f[k] = val; if (k === 'fn') for (var j = 0; j < 12; j++) delete f['a' + j]; return k === 'fn'; }
       var idx = S.tpl[L.id] || 0, d = L.tpls[idx], key = L.id + ':' + d.id; (S.vals[key] || (S.vals[key] = defVals(d)))[k] = val; return false;
     }
