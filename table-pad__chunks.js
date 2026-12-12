@@ -649,8 +649,300 @@ $c`),
         S('do', '1つだけ更新する', '一覧の ID を指定する', `& winget upgrade --id ${q(v.id)}`)];
     }, { result: '指定したアプリが更新される', warn: '「すべて更新」はしません。1つずつ、中身を確かめて更新します。' });
 
+  /* ================= 追加: PowerShell（ファイル・文字・環境） ================= */
+  C('csv-merge', 'ps', 0, '複数の CSV を1つにまとめる', 'フォルダの中の、同じ形の CSV をつなげて1つの CSV にする',
+    [T('dir', 'CSV のあるフォルダ', '.'), T('pat', '対象のファイル名', '*.csv'), T('out', '保存する CSV（対象の外に置く）', 'merged.csv')],
+    function (v) {
+      return [
+        S('find', '対象を集める', 'まとめた結果のファイル自身は、対象から外す',
+          `$files = Get-ChildItem -LiteralPath ${q(v.dir)} -Filter ${q(v.pat)} -File | Where-Object { $_.Name -ne (Split-Path -Leaf ${q(v.out)}) }`),
+        S('find', '1つずつ読んで、つなげる', '見出し（1行目）は、最初の1回だけ使われる',
+          `$all = foreach ($f in $files) { Import-Csv -LiteralPath $f.FullName -Encoding UTF8 }`),
+        S('out', '1つの CSV に書く', '', `$all | Export-Csv -LiteralPath ${q(v.out)} -NoTypeInformation -Encoding UTF8`),
+        S('chk', '件数を見る', '', `Write-Host ('{0} files -> {1} rows' -f @($files).Count, @($all).Count)`)];
+    }, { result: '1つにまとまった CSV', warn: '見出し（列の名前）が、そろっている CSV 向けです。' });
+
+  C('encoding-convert', 'ps', 2, '文字コードを Shift-JIS から UTF-8 に変える', '文字化けするテキストを、UTF-8 に直す（元は .bak に残す）',
+    [T('dir', '対象フォルダ', '.'), T('ext', '対象ファイル', '*.txt'), SEL('mode', '動かし方', 'list', [['list', '見るだけ（変えない）'], ['run', 'バックアップを作って変える']])],
+    function (v) {
+      var a = [
+        S('find', '対象を集める', '', `$files = Get-ChildItem -LiteralPath ${q(v.dir)} -Recurse -File -Filter ${q(v.ext)}`),
+        S('chk', '対象を見る', '変える前に、どのファイルか確かめる', `Write-Host ('{0} files' -f @($files).Count)
+$files | Select-Object FullName`)];
+      if (v.mode === 'run') {
+        a.push(S('do', 'バックアップを作る', '', `foreach ($f in $files) { Copy-Item -LiteralPath $f.FullName -Destination ($f.FullName + '.bak') -Force }`));
+        a.push(S('do', 'Shift-JIS で読んで、UTF-8 で書く', '日本語 Windows の標準（コードページ 932）で読む',
+          `$sjis = [Text.Encoding]::GetEncoding(932)
+$utf8 = New-Object Text.UTF8Encoding $false
+foreach ($f in $files) {
+  $text = [IO.File]::ReadAllText($f.FullName, $sjis)
+  [IO.File]::WriteAllText($f.FullName, $text, $utf8)
+}`));
+      }
+      return a;
+    }, { result: 'ファイルが UTF-8 になる（元は .bak）', warn: 'すでに UTF-8 のファイルを変えると、文字化けします。まず「見るだけ」で対象を確かめ、1つだけで試してから、全部に使います。' });
+
+  C('date-copy', 'ps', 1, '日付つきでコピーを残す', 'ファイルを触る前に、report_20261213-081500.xlsx のような控えを作る',
+    [T('file', 'コピーするファイル', 'report.xlsx'), T('dst', '控えを置くフォルダ', 'backup')],
+    function (v) {
+      return [
+        S('pre', 'もとのファイルを指す', '', `$src = Get-Item -LiteralPath ${q(v.file)}`),
+        S('pre', '控えの名前を作る', '名前 + 日時 + 拡張子', `$name = $src.BaseName + '_' + (Get-Date -Format 'yyyyMMdd-HHmmss') + $src.Extension`),
+        S('do', '置き場所を作ってコピーする', '', `New-Item -ItemType Directory -Force -Path ${q(v.dst)} | Out-Null
+Copy-Item -LiteralPath $src.FullName -Destination (Join-Path ${q(v.dst)} $name)`),
+        S('chk', '確かめる', '', `Get-ChildItem -LiteralPath ${q(v.dst)} | Sort-Object LastWriteTime -Descending | Select-Object -First 5 Name, Length`)];
+    }, { result: '日時つきの控えができる' });
+
+  C('empty-folders', 'ps', 1, '空のフォルダを探して消す', '中に何もないフォルダを見つけて、まず一覧にし、あとで消す',
+    [T('dir', '調べるフォルダ', '.'), WHATIF],
+    function (v) {
+      return [
+        S('find', '空のフォルダを探す', '隠しファイルも含めて、中身がゼロのもの。深い場所から順に並べる',
+          `$empty = Get-ChildItem -LiteralPath ${q(v.dir)} -Recurse -Directory | Where-Object { @(Get-ChildItem -LiteralPath $_.FullName -Force).Count -eq 0 } | Sort-Object { $_.FullName.Length } -Descending`),
+        S('chk', '一覧を見る', '', `Write-Host ('{0} empty folders' -f @($empty).Count)
+$empty | Select-Object FullName`),
+        S('do', '消す', '', `$empty | Remove-Item${sw(v)}`)];
+    }, { result: '空のフォルダが消える', warn: '1回で消えるのは、いちばん深い空フォルダだけです。親も空になったら、もう一度動かします。まず -WhatIf で一覧を見ます。' });
+
+  C('big-files', 'ps', 0, '大きいファイルの上位を見る', '容量を食っているファイルを、大きい順に並べる',
+    [T('dir', '調べるフォルダ', '.'), N('top', '上から何件', 20, 1, 500)],
+    function (v) {
+      return [
+        S('find', '全部のファイルを集める', '', `$files = Get-ChildItem -LiteralPath ${q(v.dir)} -Recurse -File -ErrorAction SilentlyContinue`),
+        S('do', '大きい順に並べる', '', `$top = $files | Sort-Object Length -Descending | Select-Object -First ${v.top}`),
+        S('chk', 'MB で見る', '', `$top | Select-Object FullName, @{n='MB';e={[math]::Round($_.Length/1MB,1)}}`)];
+    }, { result: '大きいファイルの順位' });
+
+  C('ext-sizes', 'ps', 0, '拡張子ごとの件数と合計サイズ', 'どの種類のファイルが、どれだけ容量を使っているか',
+    [T('dir', '調べるフォルダ', '.')],
+    function (v) {
+      return [
+        S('find', '全部のファイルを集める', '', `$files = Get-ChildItem -LiteralPath ${q(v.dir)} -Recurse -File -ErrorAction SilentlyContinue`),
+        S('do', '拡張子でまとめて、合計する', '', `$sum = $files | Group-Object Extension | ForEach-Object {
+  [pscustomobject]@{ Ext = $_.Name; Count = $_.Count; MB = [math]::Round(($_.Group | Measure-Object Length -Sum).Sum / 1MB, 1) }
+}`),
+        S('chk', '大きい順に出す', '', `$sum | Sort-Object MB -Descending`)];
+    }, { result: '拡張子ごとの表' });
+
+  C('rename-replace', 'ps', 1, 'ファイル名の一部を置き換える', '名前の中の、空白や決まった文字を、別の文字に変える（正規表現）',
+    [T('dir', '対象フォルダ', '.'), T('ext', '対象ファイル', '*'), T('pat', '探す文字（正規表現）', '\\s+'), T('rep', '置き換える文字', '_', { empty: true }), WHATIF],
+    function (v) {
+      var w = sw(v);
+      return [
+        S('find', '対象を集める', '', `$files = Get-ChildItem -LiteralPath ${q(v.dir)} -File -Filter ${q(v.ext)}`),
+        S('do', '名前を作って、変わるものだけ変える', '-replace は、正規表現で置き換える。\\s+ は「空白の連続」',
+          `foreach ($f in $files) {
+  $new = $f.Name -replace ${q(v.pat)}, ${q(v.rep)}
+  if ($new -ne $f.Name) { Rename-Item -LiteralPath $f.FullName -NewName $new${w} }
+}`),
+        S('chk', '結果を見る', '', `Get-ChildItem -LiteralPath ${q(v.dir)} -File -Filter ${q(v.ext)} | Select-Object Name`)];
+    }, { result: 'ファイル名が変わる', warn: '変更後の名前が、すでにあるファイル名と同じだとエラーです。-WhatIf で先に確かめます。' });
+
+  C('clip-list', 'ps', 0, 'ファイル名の一覧をクリップボードに入れる', 'メールや表に貼るために、フォルダ内のファイル名を一覧にしてコピーする',
+    [T('dir', '対象フォルダ', '.'), SEL('kind', '何を入れる？', 'Name', [['Name', 'ファイル名だけ'], ['FullName', 'フルパス']])],
+    function (v) {
+      return [
+        S('find', '集めて、名前だけにする', '', `$list = Get-ChildItem -LiteralPath ${q(v.dir)} -File | Select-Object -ExpandProperty ${v.kind}`),
+        S('out', 'クリップボードに入れる', '貼り付けは、Ctrl+V', `$list | Set-Clipboard`),
+        S('chk', '何件入れたか', '', `Write-Host ('{0} names copied' -f @($list).Count)`)];
+    }, { result: 'クリップボードに一覧が入る' });
+
+  C('ps-profile', 'ps', 1, 'PowerShell を開くたびに使える短縮コマンドを足す', '長いコマンドに、短い名前をつけて、いつでも呼べるようにする',
+    [T('fname', '短い名前', 'll', { id: true }), T('body', '動かす内容（1行）', 'Get-ChildItem -Force | Sort-Object LastWriteTime -Descending | Select-Object -First 20')],
+    function (v) {
+      return [
+        S('pre', 'プロファイル（起動時に読まれるファイル）を用意する', 'なければ空で作る。あれば、そのまま',
+          `$p = $PROFILE
+if (-not (Test-Path -LiteralPath $p)) { New-Item -ItemType File -Force -Path $p | Out-Null }`),
+        S('pre', '足す内容を作る', '目印の行つき。同じものを二重に足さないため',
+          arr('add', ['', '# chunk: ' + v.fname, 'function ' + v.fname + ' {', '  ' + v.body, '}'])),
+        S('do', 'なければ足す', 'すでに目印があれば、何もしない',
+          `$cur = Get-Content -LiteralPath $p -Raw
+if ($cur -and $cur.Contains(${q('# chunk: ' + v.fname)})) {
+  Write-Host 'already added'
+} else {
+  Add-Content -LiteralPath $p -Value $add -Encoding UTF8
+  Write-Host ('added to: ' + $p)
+}`),
+        S('chk', '使い方', '', `Write-Host ${q('open a new PowerShell window and type: ' + v.fname)}`)];
+    }, { result: '新しい PowerShell で、短い名前が使える', warn: '実行ポリシーで、プロファイルが読まれない設定のこともあります。その場合は、新しいウィンドウで何も起きません。' });
+
+  /* ================= 追加: Git ================= */
+  C('git-stash', 'git', 1, '作業を一時的にしまう（stash）', '途中の変更をいったん退避して、別の作業をし、あとで戻す',
+    [T('msg', 'しまうときのひとこと', 'wip notes', NOQ)],
+    function (v) {
+      return [
+        S('chk', '状況を見る', '', `git status -s`),
+        S('do', 'しまう', '-u は、新しく作ったファイルも一緒に', `git stash push -u -m ${q(v.msg)}`),
+        S('chk', 'しまったものの一覧', '', `git stash list`),
+        S('do', '戻すとき', '行頭の # を外して使う。いちばん新しいものが戻って、一覧から消える', `# git stash pop`)];
+    }, { result: '変更がいったん消え、あとで戻せる' });
+
+  C('git-tag', 'git', 1, '版に印をつける（タグ）', 'v1.0.0 のような印をつけて、GitHub に送る',
+    [T('tag', 'タグの名前', 'v1.0.0', { re: /^[A-Za-z0-9][A-Za-z0-9._-]*$/, reMsg: '英数字と . _ - だけ' }), T('msg', 'ひとこと', 'release', NOQ)],
+    function (v) {
+      return [
+        S('do', '印をつける', '今のコミットに、メモつきの印', `git tag -a ${v.tag} -m ${q(v.msg)}`),
+        S('out', 'GitHub に送る', 'タグは、push しないと届かない', `git push origin ${v.tag}`),
+        S('chk', '印の一覧', '', `git tag --list`),
+        S('chk', '間違えたとき', '行頭の # を外して使う。手元のタグを消す（送ったものは別）', `# git tag -d ${v.tag}`)];
+    }, { result: 'タグがつき、GitHub に届く' });
+
+  C('git-conflict', 'git', 1, '競合（コンフリクト）が出たときの見方', '合流で止まったとき、どこが競合しているかを見つけて、直して、続ける',
+    [T('file', '競合しているファイル', 'index.html')],
+    function (v) {
+      return [
+        S('chk', '状況を見る', 'Unmerged paths の下が、競合しているファイル', `git status`),
+        S('find', '競合のファイルだけ出す', '', `git diff --name-only --diff-filter=U`),
+        S('find', '競合の印を探す', '<<<<<<< と ======= と >>>>>>> の間が、自分と相手の違い。どちらかに直して、印の行は消す',
+          `Select-String -LiteralPath ${q(v.file)} -Pattern '^(<<<<<<<|=======|>>>>>>>)'`),
+        S('do', '直したあと', '行頭の # を外して使う', `# git add -- ${q(v.file)}
+# git commit`),
+        S('chk', 'やめたいとき', '合流する前に戻る。行頭の # を外して使う', `# git merge --abort`)];
+    }, { result: '競合の場所が分かる', warn: '直す作業は、エディタ（VS Code）で行います。この塊は、探して、案内するだけです。' });
+
+  C('git-diff', 'git', 0, '2つの版の違いを見る', '前のコミットとの違い・枝どうしの違いを、一覧と中身で見る',
+    [T('a', '比べる元', 'HEAD~1', { re: /^[A-Za-z0-9][A-Za-z0-9._~^\/-]*$/, reMsg: 'コミットや枝の名前' }), T('b', '比べる先', 'HEAD', { re: /^[A-Za-z0-9][A-Za-z0-9._~^\/-]*$/, reMsg: 'コミットや枝の名前' }), T('file', 'ファイル（なければ空）', '', { empty: true })],
+    function (v) {
+      var a = [
+        S('find', '変わったファイルの一覧', 'M=変更、A=追加、D=削除', `git diff --name-status ${v.a} ${v.b}`),
+        S('find', '増減の量', '', `git diff --stat ${v.a} ${v.b}`)];
+      a.push(S('find', '中身の違い', v.file ? 'そのファイルだけ' : '全部（長いときは、ファイルを指定する）', `git --no-pager diff ${v.a} ${v.b}${v.file ? ' -- ' + q(v.file) : ''}`));
+      return a;
+    }, { result: '違いが画面に出る' });
+
+  C('git-untrack', 'git', 1, 'うっかり入れたファイルを Git から外す', 'ファイルは残したまま、Git の管理から外し、.gitignore に書く',
+    [T('path', '外すファイル／フォルダ', '.env')],
+    function (v) {
+      return [
+        S('do', 'Git の管理から外す', 'ファイル自体は、手元に残る', `git rm -r --cached -- ${q(v.path)}`),
+        S('out', '.gitignore に書く', '二度と入らないようにする', `Add-Content -LiteralPath .gitignore -Value ${q(v.path)} -Encoding UTF8`),
+        S('do', '保存する', '行頭の # を外して使う', `# git add .gitignore
+# git commit -m 'stop tracking ${v.path.replace(/'/g, '')}'`),
+        S('chk', '確かめる', '', `git status -s`)];
+    }, { result: '以後 Git に入らない', warn: 'すでに GitHub に送った秘密（鍵・パスワード）は、外しても履歴に残ります。その場合は、鍵そのものを作り直します。' });
+
+  /* ================= 追加: Windows ================= */
+  C('win-installed', 'win', 0, '入っているソフトの一覧を CSV にする', '名前・バージョン・提供元を、棚卸し用に保存する',
+    [T('out', '保存する CSV', 'apps.csv')],
+    function (v) {
+      return [
+        S('pre', '調べる場所（レジストリ）', '入っているソフトの情報が、ここに登録されている',
+          `$keys = 'HKLM:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*', 'HKLM:\\Software\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*', 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*'`),
+        S('find', '名前のあるものを集める', '', `$apps = Get-ItemProperty $keys -ErrorAction SilentlyContinue | Where-Object { $_.DisplayName } | Select-Object DisplayName, DisplayVersion, Publisher | Sort-Object DisplayName`),
+        S('out', 'CSV に書く', '', `$apps | Export-Csv -LiteralPath ${q(v.out)} -NoTypeInformation -Encoding UTF8
+Write-Host ('{0} apps -> {1}' -f @($apps).Count, ${q(v.out)})`)];
+    }, { result: 'ソフトの一覧 CSV' });
+
+  C('win-events', 'win', 0, 'イベントログから、最近のエラーを見る', '「いつから調子が悪い？」を、ログで調べる',
+    [SEL('log', 'どのログ？', 'System', [['System', 'System（Windows 本体・機器）'], ['Application', 'Application（アプリ）']]), N('days', '何日前まで', 3, 1, 90), N('max', '最大何件', 30, 1, 500)],
+    function (v) {
+      return [
+        S('pre', '範囲を決める', 'Level 2 = エラー（1 = 重大）', `$since = (Get-Date).AddDays(-${v.days})`),
+        S('find', 'エラーを集める', '何もなければ、何も出ない', `$ev = Get-WinEvent -FilterHashtable @{ LogName = ${q(v.log)}; Level = 1, 2; StartTime = $since } -MaxEvents ${v.max} -ErrorAction SilentlyContinue`),
+        S('chk', '見やすく出す', '', `Write-Host ('{0} events' -f @($ev).Count)
+$ev | Select-Object TimeCreated, Id, ProviderName, @{n='Message';e={($_.Message -split "\`n")[0]}}`)];
+    }, { result: 'エラーの一覧' });
+
+  C('win-services', 'win', 1, 'サービスの状態を見て、再起動する', '動かなくなったサービスを、名前で調べて、再起動する',
+    [T('name', 'サービスの名前', 'Spooler', { id: true }), WHATIF],
+    function (v) {
+      return [
+        S('chk', '状態を見る', 'Running なら動いている', `Get-Service -Name ${q(v.name)} | Select-Object Name, Status, StartType`),
+        S('chk', '依存しているもの', 'これが止まると、一緒に止まるサービス', `Get-Service -Name ${q(v.name)} -DependentServices | Select-Object Name, Status`),
+        S('do', '再起動する', '', `Restart-Service -Name ${q(v.name)}${sw(v)}`)];
+    }, { result: 'サービスが再起動する', warn: '管理者として開いた PowerShell が必要です。まず -WhatIf で何が起きるかを見ます。' });
+
+  C('win-users', 'win', 0, 'この PC のユーザーと、管理者を見る', 'ローカルのユーザー一覧と、管理者グループの中身',
+    [T('group', '調べるグループ', 'Administrators', { id: true })],
+    function (v) {
+      return [
+        S('find', 'ローカルのユーザー', '有効か、最後にログオンしたのはいつか', `Get-LocalUser | Select-Object Name, Enabled, LastLogon`),
+        S('find', 'グループのメンバー', '管理者の権限を持つのは誰か', `Get-LocalGroupMember -Group ${q(v.group)} | Select-Object Name, ObjectClass`)];
+    }, { result: 'ユーザーと管理者の一覧' });
+
+  C('win-wifi', 'win', 0, '今の Wi-Fi と、保存済みの Wi-Fi の名前を見る', '電波の強さ・つながっている先・過去に保存した名前（パスワードは出さない）',
+    [],
+    function () {
+      return [
+        S('chk', '今のつながり', 'SSID・電波の強さ（Signal）・通信速度', `netsh wlan show interfaces`),
+        S('chk', '保存済みの名前', '過去につないだことのあるネットワーク名', `netsh wlan show profiles`)];
+    }, { result: 'Wi-Fi の状況', warn: 'パスワードを表示するコマンドもありますが、ここには入れていません。' });
+
+  C('win-firewall', 'win', 0, '受信を許可しているファイアウォールのルールを見る', '外から入ってこられる口が、開いていないか確かめる',
+    [N('top', '最大何件', 30, 1, 500)],
+    function (v) {
+      return [
+        S('find', '受信を許可しているルール', '有効なものだけ', `$rules = Get-NetFirewallRule -Direction Inbound -Enabled True -Action Allow`),
+        S('chk', '名前で並べて出す', '', `$rules | Sort-Object DisplayName | Select-Object -First ${v.top} DisplayName, Profile`)];
+    }, { result: '許可ルールの一覧' });
+
+  C('win-defender', 'win', 0, 'Defender の状態を確かめて、クイックスキャンする', 'ウイルス対策が有効か、定義が新しいかを見て、簡易スキャンをする',
+    [SEL('scan', 'スキャン', 'no', [['no', '状態を見るだけ'], ['quick', 'クイックスキャンもする']])],
+    function (v) {
+      var a = [
+        S('chk', '状態を見る', 'AntivirusEnabled が True、定義の日付が新しいか', `Get-MpComputerStatus | Select-Object AMServiceEnabled, AntivirusEnabled, AntivirusSignatureLastUpdated, QuickScanEndTime`),
+        S('chk', '見つかった脅威', '', `Get-MpThreatDetection | Select-Object -First 10 InitialDetectionTime, ThreatID`)];
+      if (v.scan === 'quick') a.push(S('do', 'クイックスキャン', '数分かかる', `Start-MpScan -ScanType QuickScan`));
+      return a;
+    }, { result: 'Defender の状態', warn: '管理者として開いた PowerShell が必要なことがあります。' });
+
+  /* ================= 追加: VS Code・Node ================= */
+  C('vsc-ext-recommend', 'vsc', 1, 'この作業フォルダの「おすすめ拡張機能」を決める', '開いた人に、入れるとよい拡張機能を案内する（extensions.json）',
+    [T('list', '拡張機能の ID（, で区切る）', 'ms-vscode.powershell,esbenp.prettier-vscode', { list: EXT_ID })],
+    function (v) {
+      var ids = v.list.split(',').map(function (x) { return x.trim(); }).filter(Boolean);
+      return [
+        S('out', 'extensions.json を書く', 'すでにあれば extensions.json.new に書く', wf(here('.vscode\\extensions.json'), jl({ recommendations: ids }), { mode: 'safe' })),
+        S('chk', '使い方', 'フォルダを開くと、VS Code が「おすすめの拡張機能を入れますか」と聞く', `Write-Host 'VS Code asks to install the recommended extensions when you open this folder'`)];
+    }, { result: '.vscode\\extensions.json ができる' });
+
+  C('vsc-workspace', 'vsc', 1, '複数のフォルダを1つの窓で開くファイルを作る', '.code-workspace を作って、まとめて開く',
+    [T('name', 'ファイルの名前', 'my-work', { id: true }), T('folders', 'フォルダ（, で区切る）', 'table-pad,quick-ref,ai-hub', { list: /^[^'"`,]+$/ })],
+    function (v) {
+      var fs = v.folders.split(',').map(function (x) { return x.trim(); }).filter(Boolean).map(function (p) { return { path: p }; });
+      return [
+        S('out', '.code-workspace を書く', 'フォルダは、このファイルからの相対パス。すでにあれば .new に書く', wf(here(v.name + '.code-workspace'), jl({ folders: fs, settings: {} }), { mode: 'safe' })),
+        S('do', '開く', '', `if (Get-Command code -ErrorAction SilentlyContinue) { & code ${q(v.name + '.code-workspace')} }`)];
+    }, { result: '複数のフォルダが1つの窓で開く' });
+
+  C('npm-scripts', 'js', 1, 'npm run で動かせる短い名前を足す', 'package.json の scripts に、長いコマンドを短い名前で登録する',
+    [T('name', '短い名前', 'start', { id: true }), T('cmd', '動かすコマンド', 'node index.js', NOQ)],
+    function (v) {
+      return [
+        S('do', 'scripts に足す', 'package.json を直接いじらず、npm に書かせる', `& npm pkg set ${q('scripts.' + v.name + '=' + v.cmd)}`),
+        S('chk', '登録を見る', '', `& npm pkg get scripts`),
+        S('do', '動かす', '行頭の # を外して使う', `# & npm run ${v.name}`)];
+    }, { result: 'npm run 名前 で動く', warn: 'package.json のあるフォルダで動かします。' });
+
+  /* ================= 追加: Microsoft 365 ================= */
+  var UPN = { re: /^[^\s'"@]+@[^\s'"@]+\.[^\s'"@]+$/, reMsg: 'メールの形（ユーザー名@会社.com）' };
+  C('graph-user', 'm365', 0, 'Microsoft 365 のユーザー1人の状態を調べる', '有効か・部署・ライセンスを、Graph で読み取る（変更はしない）',
+    [T('upn', 'ユーザー（メールアドレス）', 'taro@example.com', UPN)],
+    function (v) {
+      return [
+        S('pre', '部品を用意する', 'Microsoft Graph の PowerShell 部品。初回だけ入る（自分のアカウント内）',
+          `if (-not (Get-Module -ListAvailable Microsoft.Graph.Users)) { Install-Module Microsoft.Graph.Users -Scope CurrentUser -Force }`),
+        S('pre', 'サインインする', '読み取りだけの許可。ブラウザが開く', `Connect-MgGraph -Scopes 'User.Read.All'`),
+        S('find', 'ユーザーを読む', '', `Get-MgUser -UserId ${q(v.upn)} -Property DisplayName, UserPrincipalName, AccountEnabled, Department, JobTitle | Select-Object DisplayName, UserPrincipalName, AccountEnabled, Department, JobTitle`),
+        S('find', 'ライセンスを読む', '', `Get-MgUserLicenseDetail -UserId ${q(v.upn)} | Select-Object SkuPartNumber`),
+        S('do', '終わったら切る', '', `Disconnect-MgGraph`)];
+    }, { result: 'ユーザーの状態', warn: '会社のアカウントでは、管理者の許可（同意）が要ることがあります。読み取りだけで、変更はしません。' });
+
+  C('graph-users-csv', 'm365', 0, 'Microsoft 365 の全ユーザーを CSV にする', '名前・メール・部署・有効かどうかを、棚卸し用に書き出す',
+    [T('out', '保存する CSV', 'm365-users.csv')],
+    function (v) {
+      return [
+        S('pre', '部品を用意する', '初回だけ入る', `if (-not (Get-Module -ListAvailable Microsoft.Graph.Users)) { Install-Module Microsoft.Graph.Users -Scope CurrentUser -Force }`),
+        S('pre', 'サインインする', '読み取りだけ', `Connect-MgGraph -Scopes 'User.Read.All'`),
+        S('find', '全員を読む', '人数が多いと時間がかかる', `$users = Get-MgUser -All -Property DisplayName, UserPrincipalName, AccountEnabled, Department | Select-Object DisplayName, UserPrincipalName, AccountEnabled, Department`),
+        S('out', 'CSV に書く', '', `$users | Export-Csv -LiteralPath ${q(v.out)} -NoTypeInformation -Encoding UTF8
+Write-Host ('{0} users -> {1}' -f @($users).Count, ${q(v.out)})`),
+        S('do', '終わったら切る', '', `Disconnect-MgGraph`)];
+    }, { result: 'ユーザー一覧の CSV', warn: '個人情報の入ったファイルです。保存場所と、渡す相手に気をつけます（AI には貼りません）。' });
+
   /* ================= 画面 ================= */
-  var CATS = [['ps', 'PowerShell'], ['vsc', 'VS Code'], ['git', 'Git'], ['js', 'Node・Python'], ['win', 'Windows 診断']];
+  var CATS = [['ps', 'PowerShell'], ['vsc', 'VS Code'], ['git', 'Git'], ['js', 'Node・Python'], ['win', 'Windows 診断'], ['m365', 'Microsoft 365']];
   var CATNAME = {}; CATS.forEach(function (c) { CATNAME[c[0]] = c[1]; });
   var KIND = { pre: ['準備', '#a78bfa'], find: ['探す・読む', '#4A9EFF'], do: ['変える・計算', '#ffb454'], out: ['書く・出力', '#4cd08a'], chk: ['確かめる', '#9aa3b8'] };
   var RISK = ['🟢 見るだけ', '🟡 作る・変える', '🔴 上書き・戻せない'];
