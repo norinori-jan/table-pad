@@ -941,6 +941,30 @@ Write-Host ('{0} users -> {1}' -f @($users).Count, ${q(v.out)})`),
         S('do', '終わったら切る', '', `Disconnect-MgGraph`)];
     }, { result: 'ユーザー一覧の CSV', warn: '個人情報の入ったファイルです。保存場所と、渡す相手に気をつけます（AI には貼りません）。' });
 
+  /* ================= iPhone から PC へ ================= */
+  C('ps-receive', 'ps', 1, 'iPhone から届いたスクリプトを scripts に取り込む', 'AirDrop・iCloud・メールで届いた .ps1 を、ホームの scripts に置き、動かし方を表示する',
+    [SEL('where', '届いた場所', 'Downloads', [['Downloads', 'ダウンロード（AirDrop・メール・ファイル保存）'], ['iCloudDrive', 'iCloud ドライブ'], ['Desktop', 'デスクトップ']]), T('pat', 'ファイル名の形', '*.ps1*')],
+    function (v) {
+      return [
+        S('find', '新しいものを1つ探す', '更新日が新しい順に並べて、先頭の1つ。.ps1.txt になっていても拾う',
+          `$from = Join-Path $HOME ${q(v.where)}
+$src = Get-ChildItem -LiteralPath $from -Filter ${q(v.pat)} -File -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+if (-not $src) { Write-Host '[NG] no file found' }`),
+        S('chk', '中身を確かめる', '動かす前に、先頭を読む（知らない中身は動かさない）',
+          `if ($src) { Write-Host $src.FullName; Get-Content -LiteralPath $src.FullName -TotalCount 15 }`),
+        S('do', 'scripts に置く', '.txt がついていたら外す。ネットから来た印（ブロック）も外す',
+          `if ($src) {
+  $dir = Join-Path $HOME 'scripts'
+  New-Item -ItemType Directory -Force -Path $dir | Out-Null
+  $dst = Join-Path $dir ($src.Name -replace '\\.txt$', '')
+  Copy-Item -LiteralPath $src.FullName -Destination $dst -Force
+  Unblock-File -LiteralPath $dst -ErrorAction SilentlyContinue
+  Write-Host ('saved: ' + $dst)
+}`),
+        S('chk', '動かし方', '中身を確かめてから、この行を貼って動かす',
+          `if ($src) { Write-Host ('run: powershell -NoProfile -ExecutionPolicy Bypass -File "' + $dst + '"') }`)];
+    }, { result: 'scripts フォルダにスクリプトが置かれる', warn: '届いたスクリプトは、中身を読んでから動かします。iCloud ドライブは、iCloud for Windows を入れた PC の、ホームの iCloudDrive フォルダです。' });
+
   /* ================= 画面 ================= */
   var CATS = [['ps', 'PowerShell'], ['vsc', 'VS Code'], ['git', 'Git'], ['js', 'Node・Python'], ['win', 'Windows 診断'], ['m365', 'Microsoft 365']];
   var CATNAME = {}; CATS.forEach(function (c) { CATNAME[c[0]] = c[1]; });
@@ -1088,7 +1112,7 @@ Write-Host ('{0} users -> {1}' -f @($users).Count, ${q(v.out)})`),
   }
   function outBoxHtml(opts) {
     opts = opts || {};
-    return '<div class="ck-outbox" id="ckOutBox"><div class="ck-row"><button type="button" class="on" data-act="copy">📋 コピー</button><button type="button" data-act="toqr">📤 quick-ref へ</button>' +
+    return '<div class="ck-outbox" id="ckOutBox"><div class="ck-row"><button type="button" class="on" data-act="copy">📋 コピー</button><button type="button" data-act="share">📲 PC へ</button><button type="button" data-act="toqr">📤 quick-ref へ</button>' +
       (opts.noTray ? '' : '<button type="button" data-act="addtray">🧺 かご</button>') + '<span id="ckMsg"></span></div>' +
       '<details id="ckDet"' + (V.det ? ' open' : '') + '><summary>出力を見る・貼り方を選ぶ</summary><div class="ck-tabs" style="margin-top:6px">' + MODES.map(function (m) { return '<button type="button" data-act="mode" data-v="' + m[0] + '">' + m[1] + '</button>'; }).join('') + '</div>' +
       '<div class="ck-row" id="ckNameRow" hidden style="margin-top:6px"><label class="ck-note" for="ckFname">スクリプトの名前</label><input id="ckFname" autocomplete="off" autocapitalize="off" spellcheck="false" style="flex:1;min-width:120px"></div>' +
@@ -1185,6 +1209,20 @@ Write-Host ('{0} users -> {1}' -f @($users).Count, ${q(v.out)})`),
   }
   function outText() { var name = ID_RE.test(V.fname || '') ? V.fname : safeName(ctx.id); return finalText(ctx.body, ctx.id, V.mode, name); }
 
+  /* 画面の出力を .ps1 ファイル（UTF-8 BOM・CRLF）にして、共有メニュー（AirDrop・ファイル・メール）へ渡す */
+  function shareFile() {
+    var name = (ID_RE.test(V.fname || '') ? V.fname : safeName(ctx.id)) + '.ps1';
+    var text = '\uFEFF' + outText().replace(/\r?\n/g, '\r\n');
+    var blob = new Blob([text], { type: 'text/plain' }), file = null;
+    try { file = new File([blob], name, { type: 'text/plain' }); } catch (e) { }
+    function save() {
+      var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; dlg.appendChild(a); a.click(); dlg.removeChild(a);
+      setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000); flash('ファイルとして保存しました（ファイル アプリ）');
+    }
+    if (file && navigator.canShare && navigator.canShare({ files: [file] })) {
+      navigator.share({ files: [file], title: name }).then(function () { flash('共有しました'); }, function (e) { if (!e || e.name !== 'AbortError') save(); });
+    } else save();
+  }
   function flash(msg) { var m = body && body.querySelector('#ckMsg'); if (m) { m.textContent = msg; setTimeout(function () { var mm = body && body.querySelector('#ckMsg'); if (mm) mm.textContent = ''; }, 2600); } }
   function copy(text, msg) {
     var done = function () { flash(msg || 'コピーしました'); };
@@ -1226,6 +1264,7 @@ Write-Host ('{0} users -> {1}' -f @($users).Count, ${q(v.out)})`),
     if (act === 'copystep') { if (curSteps[i]) copy(curSteps[i].c, 'この部分をコピーしました'); return; }
     if (act === 'mode') { V.mode = v; liveOut(); return; }
     if (act === 'copy') { copy(outText()); return; }
+    if (act === 'share') { shareFile(); return; }
     if (act === 'toqr') { sendQr(ctx.items && ctx.items.length ? ctx.items : [{ id: ctx.id, title: ctx.title, cat: ctx.cat || '', text: outText() }]); return; }
     if (act === 'addtray') {
       var c2 = byId(V.id);
