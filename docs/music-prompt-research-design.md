@@ -1,123 +1,137 @@
-# table-pad 音楽プロンプト研究機能 設計仕様書
+# table-pad 音楽プロンプト研究機能 設計仕様書 第2版
 
-## 1. 目的とスコープ
+## 1. 目的
 
 本書は、table-pad に将来追加する「音楽プロンプト研究機能」の実装前設計を定義する。
 
-機能は、ユーザーが入力した自然言語の音楽制作プロンプトを、原文を保持したまま構造化し、将来の music-suite の作詞・作曲エンジンへ渡せる音楽設計データに整理する。
+機能は、自然言語の音楽制作プロンプトを、原文を保持したまま解析し、将来の music-suite の作詞・作曲エンジンが利用できる音楽設計データへ変換する。単なる要約ではなく、根拠、時間軸、楽器、和声、リズム、メロディ、歌詞、未確定事項を構造化する。
 
 本書は設計資料であり、アプリ本体、画面、AI接続、保存処理の実装は行わない。
 
-### 1.1 対象外
+## 2. 設計原則
 
-- 音源のアップロード
-- ステム分離
-- command-master の音源分析機能との連携
-- 完成した楽曲の保存
-- 音源の生成
-- 既存のAI APIやWorkerの利用確定
+- 原文は完全保持し、書き換えない。
+- 原文とAI解釈を分離する。
+- `explicit`、`interpretation`、`suggestion`、`unresolved` の4分類を維持する。
+- 明示された条件をAIの提案に変えない。
+- 未指定の情報を既定値で確定しない。
+- AI提案はユーザー承認まで `needs_review` とする。
+- 一つの楽器に複数の役割を持たせる。
+- 楽器、環境音、効果音、録音質感を混同しない。
+- 歌詞ありとインストゥルメンタルを同じ研究レコードで扱うが、出力契約は分離する。
+- 作詞エンジン向けと作曲エンジン向けの出力を分離する。
+- 既存の `tp_tables_v1` は変更しない。
+- まだ存在しない music-suite の仕様を確定済みとして扱わない。
 
-### 1.2 既存コードとの境界
-
-調査時点の実行時実装は `index.html` 内のインラインJavaScriptである。`src/app.js` は実行時に読み込まれておらず、両者は完全に同一ではない。
-
-本機能は既存の表保存構造を変更せず、専用の保存キーとモジュールで分離する。具体的な実装方法は本書の方針に従う。
-
-既存の未コミット変更である `sw.js` と `workspace-shell.js` は保持する。
-
----
-
-## 2. 全体フロー
+## 3. 全体フロー
 
 ```text
 ユーザー入力
-  -> 原文を保存
-  -> AIまたは将来の解析エンジンへ送信
-  -> 4分類を含む構造化応答を受け取る
+  -> originalText と原文証跡を保存
+  -> AI解析実行を記録
+  -> 4分類の根拠台帳を受け取る
+  -> 根拠IDを設計データへ接続
   -> スキーマ検証
   -> ユーザーが確認・修正
+  -> 未確定情報を回答・解決
   -> 研究レコードを保存
-  -> JSONとして出力
-  -> 将来の作詞・作曲エンジンへ個別に渡す
+  -> 作詞・作曲のエンジン出力を個別生成
 ```
 
-原文は、AIによる解釈・提案・修正の結果と分離して保持する。原文の書き換えは禁止する。
+## 4. 正規化されたデータモデル
 
----
-
-## 3. データモデル
-
-### 3.1 研究レコード
+### 4.1 研究レコード
 
 ```json
 {
-  "schemaVersion": "music-prompt-research-v1",
-  "id": "mpr_...",
+  "schemaVersion": "music-prompt-research-v2",
+  "recordId": "mpr_...",
   "createdAt": "ISO-8601",
   "updatedAt": "ISO-8601",
   "title": "研究名",
-  "originalText": "ユーザーが入力した原文",
-  "musicType": "song",
-  "classification": {
-    "explicit": [],
-    "interpretation": [],
-    "suggestion": [],
-    "unresolved": []
+  "originalText": "完全な原文",
+  "originalTextHash": "sha256:...",
+  "musicType": {
+    "value": "song",
+    "status": "confirmed",
+    "factId": "fact_music_type"
   },
-  "basicDesign": {
-    "genre": null,
-    "tempoBpm": null,
-    "timeSignature": null,
-    "tonality": null,
-    "structure": [],
+  "facts": [],
+  "design": {
+    "basic": {},
+    "timeline": {},
+    "theory": {},
+    "instruments": [],
+    "environmentSounds": [],
+    "recordingTextures": [],
+    "lyrics": null,
+    "instrumental": null,
     "emotionArc": []
   },
-  "instruments": [],
-  "environmentSounds": [],
-  "lyricsDesign": null,
-  "compositionDesign": {},
+  "unresolved": [],
+  "analysisRuns": [],
   "revisions": []
 }
 ```
 
-`musicType` は次の2値のみを許可する。
+`musicType.value` は `song` または `instrumental`。
 
-- `song`：歌詞のある曲
-- `instrumental`：インストゥルメンタル
+### 4.2 根拠台帳 `facts`
 
-### 3.2 情報項目の共通形
-
-4分類の各項目は、次の共通形を持つ。
+`facts` は、原文条件、AI解釈、AI提案、未確定事項を保持する唯一の分類台帳である。`unresolved` は、`facts` の未確定項目を解決するためのキューであり、分類の情報源を重複して持たない。
 
 ```json
 {
-  "id": "item_...",
+  "id": "fact_tempo",
   "category": "explicit",
-  "field": "tempoBpm",
-  "value": "68",
+  "field": "theory.tempoBpm",
+  "value": 68,
   "sourceText": "68 BPM",
+  "sourceSpan": {
+    "start": 24,
+    "end": 30
+  },
   "confidence": "high",
   "status": "confirmed",
-  "note": ""
+  "note": "",
+  "analysisRunId": "analysis_..."
 }
 ```
 
-項目のフィールド定義：
+フィールド：
 
-- `id`：項目ID
-- `category`：`explicit` / `interpretation` / `suggestion` / `unresolved`
-- `field`：設計データ上の項目名
-- `value`：値
-- `sourceText`：原文の根拠。AIの提案の場合は空文字を許可する
+- `id`：根拠ID
+- `category`：4分類のいずれか
+- `field`：設計データ上の参照先
+- `value`：抽出値
+- `sourceText`：原文の抜粘
+- `sourceSpan`：原文中の開始・終了位置
 - `confidence`：`high` / `medium` / `low`
 - `status`：`confirmed` / `needs_review` / `rejected`
-- `note`：ユーザーまたはAIの補足
+- `note`：補足
+- `analysisRunId`：解析実行ID
 
-`category` と `status` は混同しない。例えば、原文に明示されていてもユーザーが修正を必要と判断した項目は `explicit` のまま `needs_review` にできる。
+`sourceSpan` は、原文が変更されない前提で位置を保持する。開始位置は0始まり、終了位置は半開区間（`start` を含み `end` を含まない）とする。原文に根拠がない項目を `explicit` にしてはいけない。
 
-### 3.3 4分類
+### 4.3 設計データから根拠を参照
 
-#### explicit：明示
+設計データは値を重複保存せず、根拠IDを参照する。
+
+```json
+{
+  "tempoBpm": {
+    "value": 68,
+    "factId": "fact_tempo",
+    "status": "confirmed"
+  }
+}
+```
+
+AI提案は、初期状態を `needs_review` とし、承認まで `confirmed` にしない。
+
+### 4.4 4分類
+
+#### explicit
 
 原文に直接書かれている条件。
 
@@ -125,704 +139,1234 @@
 
 - 「68 BPM」
 - 「6/8拍子」
-- 「男性リード」
-- 「アコーディオン」
+- 「船の軋み」
+- 「鐘」
 
-原文に存在しない調、コード、メロディを `explicit` に追加しない。
+#### interpretation
 
-#### interpretation：解釈
+原文の文意から読み取った内容。原文の根拠位置を持つ。
 
-原文の文意から読み取った内容。原文を直接引用していない場合でも、根拠となる原文を `sourceText` に保持する。
+#### suggestion
 
-例：
+AIが追加候補として提示した内容。原文にない値を含む。
 
-- 「静かな船歌」から、穏やかな演奏強度を想定
-- 「船の轟き」から、低音域の音響を想定
+#### unresolved
 
-解釈は確定事項ではなく、ユーザー確認を前提とする。
+情報不足、曖昧さ、複数解釈が可能な内容。推測で埋めない。
 
-#### suggestion：提案
+## 5. 原文証跡と解析履歴
 
-AIが追加候補として提示した内容。原文にない内容を含む。
+### 5.1 原文証跡
 
-例：
+研究レコードには次を保持する。
 
-- アコーディオンの装飾パターン候補
-- イントロの時間長候補
+- `originalText`：ユーザー入力の完全な原文
+- `originalTextHash`：原文のハッシュ
+- `sourceSpan`：各根拠の原文位置
 
-提案は自動的に確定しない。ユーザーが承認した場合のみ `status: "confirmed"` にする。
+原文は読み取り専用とする。修正したい場合は新しい研究レコードを作成する。
 
-#### unresolved：未確定
-
-情報不足、曖昧さ、複数解釈が可能な内容。
-
-例：
-
-- 調性が指定されていない
-- コード進行が指定されていない
-- 「12小節目だけを繰り返す」のか「12小節全体を繰り返す」のか不明
-
-`unresolved` は、推測で埋めず、確認事項として残す。
-
----
-
-## 4. 音楽の基本設計
-
-### 4.1 基本設計項目
+### 5.2 AI解析実行履歴
 
 ```json
 {
-  "genre": {
-    "value": "日本の静かな船歌",
-    "category": "interpretation"
-  },
-  "tempoBpm": {
-    "value": 68,
-    "category": "explicit"
-  },
-  "timeSignature": {
-    "value": "6/8",
-    "category": "explicit"
-  },
-  "tonality": {
-    "value": null,
-    "category": "unresolved",
-    "question": "調性を指定しますか？"
-  },
-  "structure": [],
-  "emotionArc": []
+  "analysisRunId": "analysis_...",
+  "startedAt": "ISO-8601",
+  "finishedAt": "ISO-8601",
+  "adapter": "future-ai-adapter",
+  "adapterVersion": "unconfirmed",
+  "promptTemplateVersion": "music-analysis-v1",
+  "schemaVersion": "music-prompt-research-v2",
+  "inputHash": "sha256:...",
+  "outputHash": "sha256:...",
+  "status": "succeeded",
+  "factIds": ["fact_tempo"]
 }
 ```
 
-各項目は、値だけでなく分類・根拠・確認状態を持つ。
+解析実行履歴は、モデル名や接続先を確定できない場合でも、アダプター名、テンプレート版、スキーマ版、入出力ハッシュを記録できる。
 
-### 4.2 構成
+## 6. 曲の時間軸
 
-構成は区間の配列で表現する。
+### 6.1 セクション定義と出現順を分離
 
-```json
-{
-  "id": "section_...",
-  "name": "Verse",
-  "label": "A",
-  "startBar": 1,
-  "endBar": null,
-  "purpose": "静かな船の移動を描く",
-  "category": "explicit"
-}
-```
-
-原文に小節数がない場合、`endBar` は `null` とし、推測値を入れない。
-
-### 4.3 感情変化
-
-感情変化は時間軸上の区間として表現する。
+セクション定義：
 
 ```json
 {
-  "fromSection": "Verse",
-  "toSection": "Chorus",
-  "emotion": "静けさから高揚へ",
-  "category": "interpretation",
-  "status": "needs_review"
-}
-```
-
-原文に感情変化の指定がない場合は、AIが提案として追加できるが、確定事項にはしない。
-
----
-
-## 5. 楽器設計
-
-### 5.1 楽器レコード
-
-```json
-{
-  "id": "instrument_...",
-  "name": "アコーディオン",
-  "category": "explicit",
-  "roles": [
+  "sectionDefinitions": [
     {
-      "role": "主旋律",
-      "startSection": "Verse",
-      "endSection": "Outro",
-      "method": "控えめな単音",
-      "range": null,
-      "volume": "quiet",
-      "category": "interpretation",
+      "id": "section_verse",
+      "name": "Verse",
+      "role": "verse",
+      "purpose": "物語を進める",
+      "category": "explicit"
+    }
+  ]
+}
+```
+
+曲中の出現順：
+
+```json
+{
+  "timeline": {
+    "totalBars": null,
+    "occurrences": [
+      {
+        "occurrenceId": "verse-1",
+        "sectionDefinitionId": "section_verse",
+        "start": { "bar": 5, "beat": 1 },
+        "end": { "bar": 12, "beat": 4 },
+        "repeatOf": null,
+        "variation": "original",
+        "changeFromOriginal": []
+      }
+    ]
+  }
+}
+```
+
+`start` / `end` は小節・拍を保持する。小節数が不明な場合は `null`。
+
+### 6.2 反復対象と変化
+
+```json
+{
+  "repeatPolicy": {
+    "value": null,
+    "status": "needs_review",
+    "options": ["bar-12-only", "whole-12-bars"],
+    "factId": "unresolved_repeat_target"
+  },
+  "occurrences": [
+    {
+      "occurrenceId": "blues-2",
+      "sectionDefinitionId": "section_blues",
+      "repeatOf": "blues-1",
+      "variation": "variation",
+      "changeFromOriginal": [
+        {
+          "field": "instruments.0.presence",
+          "from": "medium",
+          "to": "quiet",
+          "factId": "fact_variation"
+        }
+      ]
+    }
+  ]
+}
+```
+
+### 6.3 区間ごとの変化
+
+各区間に、楽器、音量、密度、感情、メロディ、和声を記録する。
+
+```json
+{
+  "occurrenceId": "chorus-1",
+  "instruments": ["instrument_accordion"],
+  "energy": {
+    "volume": "medium",
+    "density": "medium",
+    "factId": "fact_chorus_energy"
+  },
+  "emotion": {
+    "value": "静けさから高揚",
+    "factId": "fact_chorus_emotion"
+  },
+  "melody": {
+    "movement": "ascending",
+    "factId": "fact_chorus_melody"
+  },
+  "harmony": {
+    "change": "expanded",
+    "factId": "fact_chorus_harmony"
+  }
+}
+```
+
+区間名だけでなく、曲中の出現順と変化を保持する。
+
+## 7. 音楽理論と作曲設計
+
+### 7.1 理論データ
+
+```json
+{
+  "theory": {
+    "tempoBpm": {
+      "value": 58,
+      "factId": "fact_tempo",
+      "status": "confirmed"
+    },
+    "timeSignature": {
+      "value": null,
+      "factId": "unresolved_time_signature",
       "status": "needs_review"
     },
-    {
-      "role": "和声",
-      "startSection": "Chorus",
-      "endSection": "Chorus",
-      "method": "コード伴奏",
+    "tonality": {
+      "tonic": null,
+      "mode": null,
+      "factId": "unresolved_tonality",
+      "status": "needs_review"
+    },
+    "harmony": {
+      "chordProgression": {
+        "value": [],
+        "factId": "unresolved_chords",
+        "status": "needs_review"
+      }
+    },
+    "rhythm": {
+      "groove": null,
+      "swing": null,
+      "accentPattern": null,
+      "status": "needs_review"
+    },
+    "melody": {
+      "mainInstrumentId": null,
+      "motif": null,
       "range": null,
-      "volume": "medium",
-      "category": "suggestion",
+      "contour": null,
+      "status": "needs_review"
+    }
+  }
+}
+```
+
+調性は主音とモードを分離する。`短調`だけでは主音を確定しない。
+
+### 7.2 コード進行
+
+コード進行は、位置付きの配列で表現する。
+
+```json
+{
+  "chordProgression": [
+    {
+      "start": { "bar": 1, "beat": 1 },
+      "end": { "bar": 1, "beat": 4 },
+      "chord": null,
+      "factId": "unresolved_chord_bar_1",
       "status": "needs_review"
     }
   ]
 }
 ```
 
-楽器名は自由文字列ではなく、原文の表記を保持した `name` と、将来の正規化用 `normalizedName` を分離できる形にする。
+コードが未指定の場合は空配列と未確定項目を残す。通常の12小節ブルースだからという理由だけで、拍子やコードを確定しない。
 
-### 5.2 役割
-
-1楽器に複数の役割を持たせられる。
-
-標準的な役割名：
-
-- `主旋律`
-- `和声`
-- `ベース`
-- `リズム`
-- `装飾`
-- `反復音`
-- `その他`
-
-ただし、「その他」で楽器を一括処理しない。役割が不明な場合は、楽器ごとの `roles` に `unresolved` を残す。
-
-### 5.3 必須フィールド
-
-楽器ごとに次を管理する。
-
-- 楽器名
-- 役割
-- 登場区間
-- 演奏方法
-- 音域
-- 音量
-
-原文にない値は `null` とする。推測値を確定事項として補わない。
-
-### 5.4 登場区間
-
-区間はセクション名または小節番号で表現する。
+### 7.3 リズム・グルーヴ
 
 ```json
 {
-  "start": { "section": "Intro" },
-  "end": { "section": "Outro" }
+  "rhythm": {
+    "groove": null,
+    "subdivision": null,
+    "swing": null,
+    "accentPattern": [],
+    "factId": "unresolved_rhythm",
+    "status": "needs_review"
+  }
 }
 ```
 
-小節指定がある場合は、`bar` を使用する。
-
----
-
-## 6. 環境音・効果音
-
-環境音と楽器を別配列で管理する。
+### 7.4 メロディ・モチーフ
 
 ```json
 {
-  "id": "environment_...",
-  "name": "船の軋み",
-  "type": "environment",
-  "purpose": "船の移動感",
-  "startSection": "Intro",
-  "endSection": "Outro",
-  "category": "explicit",
+  "melody": {
+    "mainInstrumentId": null,
+    "motif": null,
+    "range": null,
+    "contour": null,
+    "phraseLengths": [],
+    "factId": "unresolved_melody",
+    "status": "needs_review"
+  }
+}
+```
+
+## 8. 楽器設計
+
+### 8.1 楽器レコード
+
+```json
+{
+  "id": "instrument_accordion",
+  "name": "アコーディオン",
+  "normalizedName": null,
+  "roles": [
+    {
+      "role": "lead",
+      "start": { "sectionOccurrenceId": "verse-1" },
+      "end": { "sectionOccurrenceId": "outro-1" },
+      "method": null,
+      "range": null,
+      "volume": null,
+      "presence": null,
+      "density": null,
+      "factId": "unresolved_accordion_lead",
+      "status": "needs_review"
+    }
+  ],
+  "relationships": [],
+  "recordingTexture": []
+}
+```
+
+1楽器に複数の役割を持たせられる。
+
+役割例：
+
+- `lead`
+- `harmony`
+- `bass`
+- `rhythm`
+- `ornament`
+- `countermelody`
+- `pad`
+
+「その他」で一括処理しない。役割が不明な場合は未確定項目を残す。
+
+### 8.2 楽器間の関係
+
+```json
+{
+  "fromInstrumentId": "instrument_accordion",
+  "toInstrumentId": "instrument_fiddle",
+  "relation": "supports",
+  "sectionOccurrenceId": "chorus-1",
+  "factId": "fact_relationship",
   "status": "confirmed"
 }
 ```
 
-`type` は次の値を使用する。
+関係：
 
-- `environment`：環境音
-- `effect`：効果音
+- `supports`：主旋律を支える
+- `follows`：追従する
+- `answers`：応答する
+- `supports_harmony`：和声を支える
+- `supports_rhythm`：リズムを支える
+- `contrasts`：対照する
 
-「船の軋み」「鐘」は楽器ではなく、環境音として独立管理する。
+### 8.3 音量・存在感・密度の時間変化
 
----
+```json
+{
+  "instrumentId": "instrument_accordion",
+  "timeline": [
+    {
+      "sectionOccurrenceId": "intro-1",
+      "volume": "quiet",
+      "presence": "subtle",
+      "density": "sparse",
+      "factId": "fact_accordion_intro",
+      "status": "needs_review"
+    }
+  ]
+}
+```
 
-## 7. 歌詞あり／インストゥルメンタル
+## 9. 環境音、効果音、録音質感
 
-### 7.1 分岐
+### 9.1 環境音・効果音
 
-`musicType` により、作詞工程の有無を決定する。
+```json
+{
+  "id": "sound_ship_creak",
+  "name": "船の軋み",
+  "type": "environment",
+  "purpose": "船の移動感",
+  "start": { "sectionOccurrenceId": "intro-1" },
+  "end": { "sectionOccurrenceId": "outro-1" },
+  "factId": "fact_ship_creak",
+  "status": "confirmed"
+}
+```
 
-- `song`：作詞エンジン向け出力を必須とする
-- `instrumental`：作詞エンジン向け出力を作成しない
+`type` は `environment` または `effect`。
 
-### 7.2 作詞エンジン向け出力
+環境音と効果音は楽器配列とは別に管理する。
 
-`lyricsDesign` は歌詞ありの場合のみ存在する。
+### 9.2 録音質感
+
+録音質感は独立した配列で管理する。
+
+```json
+{
+  "id": "texture_ship",
+  "kind": "recording_texture",
+  "distance": "distant",
+  "room": "large_room",
+  "wetDry": "wet",
+  "noise": "low",
+  "quality": "old_recording",
+  "factId": "unresolved_texture",
+  "status": "needs_review"
+}
+```
+
+値：
+
+- `distance`：近距離／遠距離
+- `room`：部屋鳴り
+- `wetDry`：ウェット／ドライ
+- `noise`：ノイズ量
+- `quality`：音響的な質感
+
+## 10. 歌詞ありの設計
+
+`musicType.value === "song"` の場合のみ `design.lyrics` を必須とする。
 
 ```json
 {
   "language": "日本語",
   "theme": "船の旅",
-  "narrative": "静かな船歌",
-  "vocalType": "男性リード",
-  "chorusType": "男性ユニゾン",
-  "sections": [
+  "narrator": "船乗り",
+  "storyTimeline": [
     {
-      "section": "Verse",
-      "lyricsRequirement": "船の旅を描く"
+      "sectionOccurrenceId": "verse-1",
+      "event": "出航",
+      "factId": "fact_story_verse"
     }
   ],
-  "category": "explicit"
+  "phrases": [
+    {
+      "phraseId": "phrase_1",
+      "sectionOccurrenceId": "verse-1",
+      "text": null,
+      "syllables": null,
+      "accent": null,
+      "melodyReference": null,
+      "vocalMethod": null,
+      "factId": "unresolved_lyrics_phrase"
+    }
+  ],
+  "chorusRole": "物語の結論",
+  "vocal": {
+    "lead": "男性リード",
+    "chorus": "男性ユニゾン",
+    "method": null,
+    "factId": "fact_vocal"
+  }
 }
 ```
 
-作詞エンジンへ渡す際は、作曲情報を混ぜず、作詞に必要な項目だけを抽出する。
+歌詞設計は以下を保持する。
 
-### 7.3 作曲エンジン向け出力
+- 語り手
+- 物語の時間軸
+- 歌詞フレーズと区間の対応
+- 音節・アクセント
+- 歌唱方法
+- メロディとの対応
+- コーラスの役割
 
-`compositionDesign` は、歌詞あり／インストゥルメンタルの両方に存在する。
+## 11. インストゥルメンタルの設計
+
+`musicType.value === "instrumental"` の場合、`design.instrumental` を必須とする。
 
 ```json
 {
-  "basicDesign": {},
-  "instruments": [],
-  "environmentSounds": [],
-  "structure": []
+  "mainMelodyInstrumentId": "instrument_trumpet",
+  "motif": {
+    "value": null,
+    "factId": "unresolved_motif",
+    "status": "needs_review"
+  },
+  "development": [],
+  "solos": [],
+  "ending": {
+    "resolve": false,
+    "lastBar": 12,
+    "factId": "fact_ending",
+    "status": "confirmed"
+  }
 }
 ```
 
-作曲エンジンへ渡す際は、作詞情報を混ぜず、作曲に必要な項目だけを抽出する。
+インストゥルメンタルでは作詞工程を必須にしない。
 
-### 7.4 インストゥルメンタル
+## 12. 未確定情報の解決
 
-`lyricsDesign` は `null` または省略する。
+### 12.1 未確定項目
 
-作詞工程を必須にしない。作曲エンジン向け出力のみを生成する。
+```json
+{
+  "id": "unresolved_repeat",
+  "targetPath": "design.timeline.repeatPolicy",
+  "question": "12小節目だけを繰り返しますか、12小節全体を繰り返しますか？",
+  "options": ["bar-12-only", "whole-12-bars"],
+  "answer": null,
+  "answeredAt": null,
+  "answerSource": null,
+  "resolvedFactId": null,
+  "impacts": [
+    {
+      "targetPath": "design.timeline.occurrences",
+      "effect": "反復対象に応じて出現順を生成"
+    }
+  ],
+  "status": "needs_review"
+}
+```
 
----
+### 12.2 解決後
 
-## 8. 未確定情報をAIが勝手に確定しない仕組み
+```json
+{
+  "id": "unresolved_repeat",
+  "answer": "whole-12-bars",
+  "answeredAt": "ISO-8601",
+  "answerSource": "user",
+  "resolvedFactId": "fact_repeat_whole",
+  "status": "resolved"
+}
+```
 
-### 8.1 原則
+解決後は、根拠IDを設計データへ接続し、影響する項目を再計算する。
 
-AIは、原文にない値を確定事項として返さない。
+AI提案はユーザー承認まで未確定扱いとする。
 
-原文にない値は次のいずれかにする。
+## 13. エンジン出力契約
 
-- `suggestion`：追加候補
-- `unresolved`：確認事項
+### 13.1 作詞エンジン向け
 
-### 8.2 AI応答の必須制約
+```json
+{
+  "schemaVersion": "music-suite-lyrics-v1",
+  "recordId": "mpr_...",
+  "musicType": "song",
+  "language": "日本語",
+  "theme": "船の旅",
+  "narrator": "船乗り",
+  "storyTimeline": [],
+  "phrases": [],
+  "vocal": {},
+  "timelineReferences": []
+}
+```
 
-AI応答は、次を満たさなければ拒否する。
+作詞出力は作曲情報を混ぜず、作詞に必要な項目だけを抽出する。
 
-- `schemaVersion` が一致する
-- `classification` が4分類を持つ
-- `musicType` が `song` または `instrumental`
-- `explicit` の項目が原文に根拠を持つ
-- 原文にない調・コード・メロディを `explicit` にしない
-- 未指定の値を推測値として確定しない
-- `unresolved` に確認質問を持たせられる
+### 13.2 作曲エンジン向け
 
-### 8.3 確定の制御
+```json
+{
+  "schemaVersion": "music-suite-composition-v1",
+  "recordId": "mpr_...",
+  "musicType": "instrumental",
+  "theory": {
+    "tempoBpm": 58,
+    "timeSignature": null,
+    "tonality": null,
+    "chordProgression": [],
+    "rhythm": {},
+    "melody": {}
+  },
+  "timeline": {},
+  "instruments": [],
+  "environmentSounds": [],
+  "recordingTextures": [],
+  "instrumental": {},
+  "unresolvedFactIds": [
+    "unresolved_time_signature",
+    "unresolved_tonality",
+    "unresolved_chords"
+  ]
+}
+```
 
-`status` は以下の状態を持つ。
+未確定項目は、推測値で埋めず `unresolvedFactIds` に残す。
 
-- `confirmed`：ユーザーが確認済み
-- `needs_review`：確認待ち
-- `rejected`：ユーザーが却下
+作曲エンジン出力は、将来のmusic-suite仕様を確定済みとして扱わない。スキーマ名は連携境界の候補であり、実装時に仕様確認する。
 
-AIの提案は、初期状態を必ず `needs_review` とする。ユーザーが承認するまで `confirmed` にしない。
+## 14. 保存・編集・履歴・JSON出力
 
-### 8.4 原文根拠の検証
+### 14.1 保存
 
-`explicit` と `interpretation` は、原文の抜粘または原文の位置情報を持つ。
-
-原文に根拠が見つからない項目は、`explicit` として受け付けない。
-
----
-
-## 9. 保存・編集・履歴・JSON出力
-
-### 9.1 保存先
-
-既存の `tp_tables_v1` を変更しない。
-
-新しいキーを使用する。
+既存の `tp_tables_v1` を変更せず、専用キーを使用する。
 
 ```text
 tp_music_prompt_research_v1
 ```
 
-保存単位は研究レコード1件とする。複数の研究レコードを配列で保存する。
+保存単位は研究レコード1件。複数レコードを配列で保存する。
 
-### 9.2 保存データ
+### 14.2 編集
 
-```json
-{
-  "schemaVersion": "music-prompt-research-store-v1",
-  "records": []
-}
-```
+- 原文は読み取り専用
+- タイトル、分類、設計、未確定回答を編集可能
+- 原文を修正したい場合は新しいレコードを作成
+- 設計データの値は根拠IDを参照
 
-各レコードは、原文・分類・基本設計・楽器・環境音・作詞設計・作曲設計・履歴を持つ。
-
-### 9.3 編集
-
-ユーザーは次を編集できる。
-
-- 原文：原文は変更せず、`originalText` を読み取り専用とする
-- タイトル
-- 4分類の値
-- 基本設計
-- 楽器と役割
-- 環境音
-- 確認状態
-- 未確定事項への回答
-
-原文を修正したい場合は、新しい研究レコードとして作成する。
-
-### 9.4 履歴
-
-履歴は `revisions` に保存する。
+### 14.3 履歴
 
 ```json
 {
   "revisionId": "rev_...",
   "at": "ISO-8601",
   "reason": "ユーザー修正",
+  "source": "user",
+  "analysisRunId": null,
   "before": {},
   "after": {},
-  "source": "user"
+  "changedPaths": ["design.theory.tempoBpm"]
 }
 ```
 
-履歴は、ユーザー修正と再解釈の両方を対象とする。
+再解釈時は元の解釈を上書きせず、新しい履歴と解析実行を追加する。
 
-再解釈時は、元の解釈を上書きせず、新しい履歴を追加する。
-
-### 9.5 JSON出力
-
-研究レコードのJSON出力は、既存の表バックアップ `bIO` とは分離する。
-
-出力は次の2種類を用意する。
+### 14.4 JSON出力
 
 - 全研究レコード
 - 選択中の研究レコード
+- 作詞エンジン向け出力
+- 作曲エンジン向け出力
 
-将来のmusic-suiteへ渡す出力は、保存レコード全体ではなく、次の2つを個別に抽出する。
+復元時はスキーマバージョン、必須フィールド、根拠ID参照を検証する。
 
-- 作詞エンジン向け
-- 作曲エンジン向け
+## 15. 将来のAI接続
 
-### 9.6 復元
-
-JSONの復元は、スキーマバージョンと必須フィールドを検証する。
-
-不正なレコードは、既存の保存データへ混ぜさせない。
-
----
-
-## 10. 将来のAI接続方式
-
-### 10.1 接続方式の原則
-
-現時点では、既存のAPIやWorkerを再利用できるとは決めない。
-
-AI接続の要件は、次の独立したアダプターとして定義する。
+現時点では既存APIやWorkerを再利用できるとは決めない。
 
 ```text
 MusicPromptResearchAIAdapter
-  -> analyze(prompt)
+  -> analyze(originalText)
   -> validate(response)
   -> normalize(response)
 ```
 
-接続方式は、実装時に次を確認して選択する。
-
-- 既存APIの存在
-- 認証方式
-- CORS対応
-- Workerの有無
-- 応答形式
-- タイムアウト
-- レート制限
-- キーの保存方法
-
-### 10.2 未確認の既存API・Worker
-
-table-pad に現在確認できる外部処理は、同期Worker、J-Quants、公的データ、ニュースWorkerである。
-
-これらをAI接続として再利用できるとは判断しない。既存APIを利用する場合は、別途仕様確認が必要である。
-
-### 10.3 推奨する境界
-
-AI接続は、研究機能のUIや保存処理から分離する。
-
-```text
-研究UI
-  -> AIアダプター
-  -> HTTP/Worker/将来の専用API
-```
-
-AIアダプターは、レスポンスを必ずスキーマ検証し、失敗時はUIへ明示的なエラーを返す。
+実装時に、認証、CORS、Worker、タイムアウト、レート制限、キー保存、応答形式を確認する。
 
 秘密情報をソースコードや設計書へ記載しない。
 
----
+## 16. 検証題材A：ハルシオン号の舟唄
 
-## 11. 検証用題材A：ハルシオン号の舟唄
-
-### 11.1 入力
+### 16.1 原文
 
 ```text
 ハルシオン号の舟唄
 日本語の静かな明治時代風の船歌
 6/8拍子、68 BPM、短調
 男性リードと男性ユニゾン合唱
-アコーディオン、低音フィドル、船の軋み、鐘などの環境音
+アコーディオン、低音フィドル、船の軋み、鐘
+物語性と静かな感情の変化
 歌詞とIntro、Verse、Chorus、Outroの指定がある。
 ```
 
-### 11.2 同一データ形式への表現
+### 16.2 JSON例
 
 ```json
 {
-  "schemaVersion": "music-prompt-research-v1",
-  "title": "ハルシオン号の舟唄",
-  "originalText": "ハルシオン号の舟唄\n日本語の静かな明治時代風の船歌\n6/8拍子、68 BPM、短調\n男性リードと男性ユニゾン合唱\nアコーディオン、低音フィドル、船の軋み、鐘などの環境音\n歌詞とIntro、Verse、Chorus、Outroの指定がある。",
-  "musicType": "song",
-  "classification": {
-    "explicit": [
-      { "field": "timeSignature", "value": "6/8", "sourceText": "6/8拍子" },
-      { "field": "tempoBpm", "value": 68, "sourceText": "68 BPM" },
-      { "field": "tonality", "value": "短調", "sourceText": "短調" },
-      { "field": "vocalType", "value": "男性リード", "sourceText": "男性リード" }
-    ],
-    "interpretation": [
-      { "field": "genre", "value": "日本の静かな船歌", "sourceText": "日本語の静かな明治時代風の船歌" }
-    ],
-    "suggestion": [],
-    "unresolved": []
+  "schemaVersion": "music-prompt-research-v2",
+  "recordId": "mpr_harusion",
+  "originalText": "ハルシオン号の舟唄\n日本語の静かな明治時代風の船歌\n6/8拍子、68 BPM、短調\n男性リードと男性ユニゾン合唱\nアコーディオン、低音フィドル、船の軋み、鐘\n物語性と静かな感情の変化\n歌詞とIntro、Verse、Chorus、Outroの指定がある。",
+  "originalTextHash": "sha256:...",
+  "musicType": {
+    "value": "song",
+    "factId": "fact_music_type",
+    "status": "confirmed"
   },
-  "basicDesign": {
-    "genre": "日本の静かな船歌",
-    "tempoBpm": 68,
-    "timeSignature": "6/8",
-    "tonality": "短調",
-    "structure": ["Intro", "Verse", "Chorus", "Outro"],
-    "emotionArc": []
-  },
-  "instruments": [
+  "facts": [
     {
-      "name": "アコーディオン",
-      "roles": [
-        {
-          "role": "主旋律",
-          "startSection": "Intro",
-          "endSection": "Outro",
-          "category": "suggestion",
-          "status": "needs_review"
-        }
-      ]
-    },
-    {
-      "name": "低音フィドル",
-      "roles": [
-        {
-          "role": "ベース",
-          "startSection": "Intro",
-          "endSection": "Outro",
-          "category": "suggestion",
-          "status": "needs_review"
-        }
-      ]
-    }
-  ],
-  "environmentSounds": [
-    {
-      "name": "船の軋み",
-      "type": "environment",
+      "id": "fact_time_signature",
       "category": "explicit",
+      "field": "design.theory.timeSignature",
+      "value": "6/8",
+      "sourceText": "6/8拍子",
+      "sourceSpan": { "start": 26, "end": 31 },
       "status": "confirmed"
     },
     {
-      "name": "鐘",
-      "type": "effect",
+      "id": "fact_tempo",
+      "category": "explicit",
+      "field": "design.theory.tempoBpm",
+      "value": 68,
+      "sourceText": "68 BPM",
+      "sourceSpan": { "start": 32, "end": 38 },
+      "status": "confirmed"
+    },
+    {
+      "id": "fact_ship_creak",
+      "category": "explicit",
+      "field": "design.environmentSounds",
+      "value": "船の軋み",
+      "sourceText": "船の軋み",
+      "sourceSpan": { "start": 72, "end": 76 },
+      "status": "confirmed"
+    },
+    {
+      "id": "fact_bell",
+      "category": "explicit",
+      "field": "design.environmentSounds",
+      "value": "鐘",
+      "sourceText": "鐘",
+      "sourceSpan": { "start": 77, "end": 78 },
+      "status": "confirmed"
+    },
+    {
+      "id": "fact_music_type",
+      "category": "explicit",
+      "field": "musicType",
+      "value": "song",
+      "sourceText": "歌詞",
+      "sourceSpan": { "start": 92, "end": 94 },
+      "status": "confirmed"
+    },
+    {
+      "id": "fact_genre",
+      "category": "interpretation",
+      "field": "design.basic.genre",
+      "value": "日本の静かな船歌",
+      "sourceText": "日本語の静かな明治時代風の船歌",
+      "sourceSpan": { "start": 10, "end": 25 },
+      "status": "needs_review"
+    },
+    {
+      "id": "fact_minor",
+      "category": "interpretation",
+      "field": "design.theory.tonality.mode",
+      "value": "minor",
+      "sourceText": "短調",
+      "sourceSpan": { "start": 39, "end": 41 },
+      "status": "needs_review"
+    },
+    {
+      "id": "fact_vocal",
+      "category": "explicit",
+      "field": "design.lyrics.vocal",
+      "value": "男性リードと男性ユニゾン",
+      "sourceText": "男性リードと男性ユニゾン合唱",
+      "sourceSpan": { "start": 42, "end": 56 },
+      "status": "confirmed"
+    },
+    {
+      "id": "fact_emotion",
+      "category": "interpretation",
+      "field": "design.emotionArc",
+      "value": "静けさ",
+      "sourceText": "物語性と静かな感情の変化",
+      "sourceSpan": { "start": 79, "end": 91 },
+      "status": "needs_review"
+    },
+    {
+      "id": "unresolved_accordion_lead",
       "category": "suggestion",
+      "field": "design.instruments.instrument_accordion.roles.lead",
+      "value": "主旋律",
+      "sourceText": "",
+      "status": "needs_review"
+    },
+    {
+      "id": "unresolved_fiddle_bass",
+      "category": "suggestion",
+      "field": "design.instruments.instrument_fiddle.roles.bass",
+      "value": "ベース",
+      "sourceText": "",
+      "status": "needs_review"
+    },
+    {
+      "id": "unresolved_tonic",
+      "category": "unresolved",
+      "field": "design.theory.tonality.tonic",
+      "value": null,
+      "sourceText": "",
       "status": "needs_review"
     }
   ],
-  "lyricsDesign": {
-    "language": "日本語",
-    "vocalType": "男性リード",
-    "chorusType": "男性ユニゾン",
-    "sections": ["Intro", "Verse", "Chorus", "Outro"]
+  "design": {
+    "basic": {
+      "genre": {
+        "value": "日本の静かな船歌",
+        "factId": "fact_genre",
+        "status": "needs_review"
+      }
+    },
+    "timeline": {
+      "sectionDefinitions": [
+        { "id": "section_intro", "name": "Intro" },
+        { "id": "section_verse", "name": "Verse" },
+        { "id": "section_chorus", "name": "Chorus" },
+        { "id": "section_outro", "name": "Outro" }
+      ],
+      "occurrences": [
+        {
+          "occurrenceId": "intro-1",
+          "sectionDefinitionId": "section_intro",
+          "start": { "bar": null, "beat": null },
+          "end": { "bar": null, "beat": null },
+          "repeatOf": null,
+          "variation": "original"
+        },
+        {
+          "occurrenceId": "verse-1",
+          "sectionDefinitionId": "section_verse",
+          "start": { "bar": null, "beat": null },
+          "end": { "bar": null, "beat": null },
+          "repeatOf": null,
+          "variation": "original"
+        }
+      ]
+    },
+    "theory": {
+      "tempoBpm": { "value": 68, "factId": "fact_tempo", "status": "confirmed" },
+      "timeSignature": { "value": "6/8", "factId": "fact_time_signature", "status": "confirmed" },
+      "tonality": {
+        "tonic": null,
+        "mode": "minor",
+        "factId": "fact_minor",
+        "status": "needs_review"
+      }
+    },
+    "instruments": [
+      {
+        "id": "instrument_accordion",
+        "name": "アコーディオン",
+        "roles": [
+          {
+            "role": "lead",
+            "factId": "unresolved_accordion_lead",
+            "status": "needs_review"
+          }
+        ],
+        "relationships": []
+      },
+      {
+        "id": "instrument_fiddle",
+        "name": "低音フィドル",
+        "roles": [
+          {
+            "role": "bass",
+            "factId": "unresolved_fiddle_bass",
+            "status": "needs_review"
+          }
+        ],
+        "relationships": []
+      }
+    ],
+    "environmentSounds": [
+      {
+        "id": "sound_ship_creak",
+        "name": "船の軋み",
+        "type": "environment",
+        "factId": "fact_ship_creak",
+        "status": "confirmed"
+      },
+      {
+        "id": "sound_bell",
+        "name": "鐘",
+        "type": "effect",
+        "factId": "fact_bell",
+        "status": "confirmed"
+      }
+    ],
+    "recordingTextures": [],
+    "lyrics": {
+      "language": "日本語",
+      "narrator": "船乗り",
+      "storyTimeline": [],
+      "phrases": [],
+      "vocal": {
+        "lead": "男性リード",
+        "chorus": "男性ユニゾン",
+        "factId": "fact_vocal",
+        "status": "confirmed"
+      }
+    },
+    "instrumental": null,
+    "emotionArc": [
+      {
+        "sectionOccurrenceId": "verse-1",
+        "emotion": "静けさ",
+        "factId": "fact_emotion",
+        "status": "needs_review"
+      }
+    ]
   },
-  "compositionDesign": {}
+  "unresolved": [
+    {
+      "id": "unresolved_tonic",
+      "factId": "unresolved_tonic",
+      "targetPath": "design.theory.tonality.tonic",
+      "question": "主音を指定しますか？",
+      "options": [],
+      "answer": null,
+      "status": "needs_review"
+    }
+  ],
+  "analysisRuns": [],
+  "revisions": []
 }
 ```
 
-### 11.3 検証結果
+検証結果：
 
-- `song` として表現できる
-- 作詞設計と作曲設計を分離できる
-- 楽器ごとの役割を複数持てる
-- 環境音を楽器から独立できる
-- 原文にない役割や登場区間は `suggestion` または `unresolved` として扱える
-- 「短調」は原文に明示されているため `explicit` とできる
-- 具体的な調名やコード進行は原文にないため補わない
+- 原文の条件を失わない
+- 船の軋みと鐘を明示条件として保持
+- 作詞・作曲の設計を分離
+- 楽器役割は未確定として保持
+- 主音は未確定
+- 感情変化は区間単位で保持可能
 
----
+## 17. 検証題材B：十二小節目
 
-## 12. 検証用題材B：十二小節目
-
-### 12.1 入力
+### 17.1 原文
 
 ```text
 インストゥルメンタルの12小節ブルース
 58 BPM
-アップライトピアノ、ブラシスネア、ウォーキングベース、
-ミュートトランペット
+アップライトピアノ、ブラシドラム、ウッドベース、ミュートトランペット
 最後の音を解決させない
 12小節目だけを繰り返すのか、12小節全体を繰り返すのかは未確定。
 ```
 
-### 12.2 同一データ形式への表現
+### 17.2 JSON例
 
 ```json
 {
-  "schemaVersion": "music-prompt-research-v1",
-  "title": "十二小節目",
-  "originalText": "インストゥルメンタルの12小節ブルース\n58 BPM\nアップライトピアノ、ブラシスネア、ウォーキングベース、ミュートトランペット\n最後の音を解決させない\n12小節目だけを繰り返すのか、12小節全体を繰り返すのかは未確定。",
-  "musicType": "instrumental",
-  "classification": {
-    "explicit": [
-      { "field": "tempoBpm", "value": 58, "sourceText": "58 BPM" },
-      { "field": "form", "value": "12小節ブルース", "sourceText": "12小節ブルース" },
-      { "field": "ending", "value": "最後の音を解決させない", "sourceText": "最後の音を解決させない" }
-    ],
-    "interpretation": [],
-    "suggestion": [],
-    "unresolved": [
-      {
-        "field": "repeatTarget",
-        "value": null,
-        "question": "12小節目だけを繰り返しますか、それとも12小節全体を繰り返しますか？"
-      },
-      {
-        "field": "tonality",
-        "value": null,
-        "question": "調性を指定しますか？"
-      },
-      {
-        "field": "chordProgression",
-        "value": null,
-        "question": "コード進行を指定しますか？"
-      }
-    ]
+  "schemaVersion": "music-prompt-research-v2",
+  "recordId": "mpr_twelve",
+  "originalText": "インストゥルメンタルの12小節ブルース\n58 BPM\nアップライトピアノ、ブラシドラム、ウッドベース、ミュートトランペット\n最後の音を解決させない\n12小節目だけを繰り返すのか、12小節全体を繰り返すのかは未確定。",
+  "originalTextHash": "sha256:...",
+  "musicType": {
+    "value": "instrumental",
+    "factId": "fact_music_type",
+    "status": "confirmed"
   },
-  "basicDesign": {
-    "genre": "12小節ブルース",
-    "tempoBpm": 58,
-    "timeSignature": null,
-    "tonality": null,
-    "structure": [
-      {
-        "name": "12-bar blues",
-        "startBar": 1,
-        "endBar": 12,
-        "category": "explicit"
-      }
-    ],
-    "emotionArc": []
-  },
-  "instruments": [
+  "facts": [
     {
-      "name": "アップライトピアノ",
-      "roles": [
-        {
-          "role": "和声",
-          "category": "suggestion",
-          "status": "needs_review"
-        }
-      ]
+      "id": "fact_tempo",
+      "category": "explicit",
+      "field": "design.theory.tempoBpm",
+      "value": 58,
+      "sourceText": "58 BPM",
+      "sourceSpan": { "start": 20, "end": 26 },
+      "status": "confirmed"
     },
     {
-      "name": "ブラシスネア",
-      "roles": [
-        {
-          "role": "リズム",
-          "category": "suggestion",
-          "status": "needs_review"
-        }
-      ]
+      "id": "fact_ending",
+      "category": "explicit",
+      "field": "design.instrumental.ending.resolve",
+      "value": false,
+      "sourceText": "最後の音を解決させない",
+      "sourceSpan": { "start": 62, "end": 73 },
+      "status": "confirmed"
     },
     {
-      "name": "ウォーキングベース",
-      "roles": [
-        {
-          "role": "ベース",
-          "category": "suggestion",
-          "status": "needs_review"
-        }
-      ]
+      "id": "fact_music_type",
+      "category": "explicit",
+      "field": "musicType",
+      "value": "instrumental",
+      "sourceText": "インストゥルメンタル",
+      "sourceSpan": { "start": 0, "end": 10 },
+      "status": "confirmed"
     },
     {
-      "name": "ミュートトランペット",
-      "roles": [
-        {
-          "role": "主旋律",
-          "category": "suggestion",
-          "status": "needs_review"
-        }
-      ]
+      "id": "fact_form",
+      "category": "explicit",
+      "field": "design.basic.form",
+      "value": "12小節ブルース",
+      "sourceText": "12小節ブルース",
+      "sourceSpan": { "start": 11, "end": 19 },
+      "status": "confirmed"
+    },
+    {
+      "id": "unresolved_repeat",
+      "category": "unresolved",
+      "field": "design.timeline.repeatPolicy",
+      "value": null,
+      "sourceText": "12小節目だけを繰り返すのか、12小節全体を繰り返すのかは未確定。",
+      "status": "needs_review"
+    },
+    {
+      "id": "unresolved_time_signature",
+      "category": "unresolved",
+      "field": "design.theory.timeSignature",
+      "value": null,
+      "sourceText": "",
+      "status": "needs_review"
+    },
+    {
+      "id": "unresolved_tonality",
+      "category": "unresolved",
+      "field": "design.theory.tonality",
+      "value": null,
+      "sourceText": "",
+      "status": "needs_review"
+    },
+    {
+      "id": "unresolved_chords",
+      "category": "unresolved",
+      "field": "design.theory.harmony.chordProgression",
+      "value": null,
+      "sourceText": "",
+      "status": "needs_review"
+    },
+    {
+      "id": "unresolved_rhythm",
+      "category": "unresolved",
+      "field": "design.theory.rhythm",
+      "value": null,
+      "sourceText": "",
+      "status": "needs_review"
+    },
+    {
+      "id": "unresolved_melody",
+      "category": "unresolved",
+      "field": "design.theory.melody",
+      "value": null,
+      "sourceText": "",
+      "status": "needs_review"
+    },
+    {
+      "id": "unresolved_piano_harmony",
+      "category": "suggestion",
+      "field": "design.instruments.instrument_piano.roles.harmony",
+      "value": "和声",
+      "sourceText": "",
+      "status": "needs_review"
+    },
+    {
+      "id": "unresolved_drums_rhythm",
+      "category": "suggestion",
+      "field": "design.instruments.instrument_drums.roles.rhythm",
+      "value": "リズム",
+      "sourceText": "",
+      "status": "needs_review"
+    },
+    {
+      "id": "unresolved_bass",
+      "category": "suggestion",
+      "field": "design.instruments.instrument_bass.roles.bass",
+      "value": "ベース",
+      "sourceText": "",
+      "status": "needs_review"
+    },
+    {
+      "id": "unresolved_trumpet_lead",
+      "category": "suggestion",
+      "field": "design.instruments.instrument_trumpet.roles.lead",
+      "value": "主旋律",
+      "sourceText": "",
+      "status": "needs_review"
     }
   ],
-  "environmentSounds": [],
-  "lyricsDesign": null,
-  "compositionDesign": {}
+  "design": {
+    "basic": {
+      "form": {
+        "value": "12小節ブルース",
+        "factId": "fact_form",
+        "status": "confirmed"
+      }
+    },
+    "timeline": {
+      "totalBars": 12,
+      "sectionDefinitions": [
+        {
+          "id": "section_blues",
+          "name": "12-bar blues",
+          "factId": "fact_form",
+          "status": "confirmed"
+        }
+      ],
+      "occurrences": [
+        {
+          "occurrenceId": "blues-1",
+          "sectionDefinitionId": "section_blues",
+          "start": { "bar": 1, "beat": 1 },
+          "end": { "bar": 12, "beat": 4 },
+          "repeatOf": null,
+          "variation": "original"
+        }
+      ],
+      "repeatPolicy": {
+        "value": null,
+        "factId": "unresolved_repeat",
+        "status": "needs_review",
+        "options": ["bar-12-only", "whole-12-bars"]
+      }
+    },
+    "theory": {
+      "tempoBpm": {
+        "value": 58,
+        "factId": "fact_tempo",
+        "status": "confirmed"
+      },
+      "timeSignature": {
+        "value": null,
+        "factId": "unresolved_time_signature",
+        "status": "needs_review"
+      },
+      "tonality": {
+        "tonic": null,
+        "mode": null,
+        "factId": "unresolved_tonality",
+        "status": "needs_review"
+      },
+      "harmony": {
+        "chordProgression": {
+          "value": [],
+          "factId": "unresolved_chords",
+          "status": "needs_review"
+        }
+      },
+      "rhythm": {
+        "groove": null,
+        "swing": null,
+        "factId": "unresolved_rhythm",
+        "status": "needs_review"
+      },
+      "melody": {
+        "mainInstrumentId": "instrument_trumpet",
+        "motif": null,
+        "range": null,
+        "factId": "unresolved_melody",
+        "status": "needs_review"
+      }
+    },
+    "instruments": [
+      {
+        "id": "instrument_piano",
+        "name": "アップライトピアノ",
+        "roles": [
+          {
+            "role": "harmony",
+            "factId": "unresolved_piano_harmony",
+            "status": "needs_review"
+          }
+        ],
+        "relationships": []
+      },
+      {
+        "id": "instrument_drums",
+        "name": "ブラシドラム",
+        "roles": [
+          {
+            "role": "rhythm",
+            "factId": "unresolved_drums_rhythm",
+            "status": "needs_review"
+          }
+        ],
+        "relationships": []
+      },
+      {
+        "id": "instrument_bass",
+        "name": "ウッドベース",
+        "roles": [
+          {
+            "role": "bass",
+            "factId": "unresolved_bass",
+            "status": "needs_review"
+          }
+        ],
+        "relationships": []
+      },
+      {
+        "id": "instrument_trumpet",
+        "name": "ミュートトランペット",
+        "roles": [
+          {
+            "role": "lead",
+            "factId": "unresolved_trumpet_lead",
+            "status": "needs_review"
+          }
+        ],
+        "relationships": []
+      }
+    ],
+    "environmentSounds": [],
+    "recordingTextures": [],
+    "lyrics": null,
+    "instrumental": {
+      "mainMelodyInstrumentId": null,
+      "motif": null,
+      "development": [],
+      "solos": [],
+      "ending": {
+        "resolve": false,
+        "lastBar": 12,
+        "factId": "fact_ending",
+        "status": "confirmed"
+      }
+    },
+    "emotionArc": []
+  },
+  "unresolved": [
+    {
+      "id": "unresolved_repeat",
+      "factId": "unresolved_repeat",
+      "targetPath": "design.timeline.repeatPolicy",
+      "question": "12小節目だけを繰り返しますか、12小節全体を繰り返しますか？",
+      "options": ["bar-12-only", "whole-12-bars"],
+      "answer": null,
+      "answeredAt": null,
+      "answerSource": null,
+      "resolvedFactId": null,
+      "impacts": [
+        {
+          "targetPath": "design.timeline.occurrences",
+          "effect": "反復対象に応じて出現順を生成"
+        }
+      ],
+      "status": "needs_review"
+    },
+    {
+      "id": "unresolved_time_signature",
+      "factId": "unresolved_time_signature",
+      "targetPath": "design.theory.timeSignature",
+      "question": "拍子を指定しますか？",
+      "options": [],
+      "answer": null,
+      "status": "needs_review"
+    },
+    {
+      "id": "unresolved_tonality",
+      "factId": "unresolved_tonality",
+      "targetPath": "design.theory.tonality",
+      "question": "調性を指定しますか？",
+      "options": [],
+      "answer": null,
+      "status": "needs_review"
+    },
+    {
+      "id": "unresolved_chords",
+      "factId": "unresolved_chords",
+      "targetPath": "design.theory.harmony.chordProgression",
+      "question": "コード進行を指定しますか？",
+      "options": [],
+      "answer": null,
+      "status": "needs_review"
+    }
+  ],
+  "analysisRuns": [],
+  "revisions": []
 }
 ```
 
-### 12.3 検証結果
+検証結果：
 
-- `instrumental` として表現できる
-- `lyricsDesign` を省略または `null` にできる
-- 作詞工程を必須にしない
-- 調性とコード進行を未確定のまま保持できる
-- 「12小節目だけ／12小節全体」の曖昧さを `unresolved` にできる
-- 「最後の音を解決させない」を明示事項として保持できる
-- 楽器ごとの役割は、原文にないため提案として扱える
+- インストゥルメンタルとして表現
+- 作詞工程を不要にする
+- 調性、コード進行、拍子を未確定として保持
+- 通常の12小節ブルースを理由に既定値を確定しない
+- 反復対象を選択肢付きの未確定項目として保持
+- 終止・未解決感を `resolve:false` として保持
+- 楽器役割と楽器間関係を拡張可能な形で保持
 
----
+## 18. 既存コードへの影響
 
-## 13. A・B共通形式の検証結論
+本機能は既存の表保存構造を変更しない。
 
-AとBは、同じ研究レコードのスキーマで表現できる。
-
-違いは次のフィールドで表現する。
-
-- `musicType`
-- `lyricsDesign`
-- `basicDesign`
-- `instruments`
-- `environmentSounds`
-- `classification`
-
-共通データ形式を使うことで、次を実現できる。
-
-- 歌詞ありとインストを同じ保存単位で管理
-- 作詞・作曲出力を個別に抽出
-- 未確定事項を確定事項と分離
-- 楽器ごとの役割を複数保持
-- 環境音を独立管理
-- 原文を変更せずに再解釈
-
----
-
-## 14. 既存コードへの影響
-
-本機能は、既存の表保存構造を変更しない。
-
-推奨する分離方法：
+推奨する実装境界：
 
 - `workspace-shell.js` に専用ワークスペースを追加
-- 新しい研究モジュールを `sw.js` の注入とキャッシュ対象へ追加
+- 新しい研究モジュールを `sw.js` の注入・キャッシュ対象へ追加
 - 新しい保存キーを使用
 - `index.html` の既存インライン実装は変更しない
-- `src/app.js` は実行時コードではないため、変更対象にしない
+- `src/app.js` は実行時コードではないため変更対象にしない
 
 本設計書は、上記の実装を行う前提の設計資料である。
