@@ -80,6 +80,14 @@
 
 `facts` は、原文条件、AI解釈、AI提案、未確定事項を保持する唯一の分類台帳である。`unresolved` は、`facts` の未確定項目を解決するためのキューであり、分類の情報源を重複して持たない。
 
+IDの名前空間は次のように分離する。
+
+- `fact.id`：根拠台帳のID。`factId` が参照する。
+- `unresolved.id`：質問・未確定項目のID。`unresolved.factId` が対応する根拠を参照する。
+- `resolvedFactId`：未確定項目を解決した際に新しく発行する確定根拠のID。
+
+同じ文字列を、根拠IDと未確定項目IDの両方に使用しない。
+
 ```json
 {
   "id": "fact_tempo",
@@ -111,7 +119,9 @@
 - `note`：補足
 - `analysisRunId`：解析実行ID
 
-`sourceSpan` は、原文が変更されない前提で位置を保持する。開始位置は0始まり、終了位置は半開区間（`start` を含み `end` を含まない）とする。原文に根拠がない項目を `explicit` にしてはいけない。
+`sourceSpan` は、原文が変更されない前提で位置を保持する。開始位置は0始まり、終了位置は半開区間（`start` を含み `end` を含まない）とする。位置はUnicodeコードポイント単位で数える。実装言語間でUTF-16コード単位とUnicodeコードポイントを混同しない。
+
+原文に根拠がない項目を `explicit` にしてはいけない。
 
 ### 4.3 設計データから根拠を参照
 
@@ -217,7 +227,7 @@ AIが追加候補として提示した内容。原文にない値を含む。
         "occurrenceId": "verse-1",
         "sectionDefinitionId": "section_verse",
         "start": { "bar": 5, "beat": 1 },
-        "end": { "bar": 12, "beat": 4 },
+        "end": { "bar": 12, "beat": null },
         "repeatOf": null,
         "variation": "original",
         "changeFromOriginal": []
@@ -227,7 +237,17 @@ AIが追加候補として提示した内容。原文にない値を含む。
 }
 ```
 
-`start` / `end` は小節・拍を保持する。小節数が不明な場合は `null`。
+`start` / `end` は小節・拍を保持する。
+
+- 小節番号は1から開始する。
+- 拍番号は、該当する拍子の第1拍を1とする。
+- 開始位置はその小節・拍を含む。
+- 終了位置はその小節・拍を含まない。
+- 拍子が未確定なら、1小節の拍数を確定しない。
+- BPMは「1拍が何秒か」を示す基準を保持する。
+- 6/8拍子で四分音符基準か付点四分音符基準かが不明な場合、拍の基準を未確定にする。
+
+小節数が不明な場合は `null`。拍子が未確定なら、`end.beat:4` のような暗黙の4拍子を設定しない。
 
 ### 6.2 反復対象と変化
 
@@ -237,7 +257,7 @@ AIが追加候補として提示した内容。原文にない値を含む。
     "value": null,
     "status": "needs_review",
     "options": ["bar-12-only", "whole-12-bars"],
-    "factId": "unresolved_repeat_target"
+    "factId": "fact_unresolved_repeat_target"
   },
   "occurrences": [
     {
@@ -297,24 +317,27 @@ AIが追加候補として提示した内容。原文にない値を含む。
   "theory": {
     "tempoBpm": {
       "value": 58,
+      "beatUnit": null,
       "factId": "fact_tempo",
-      "status": "confirmed"
+      "status": "confirmed",
+      "beatUnitFactId": "fact_unresolved_beat_unit",
+      "beatUnitStatus": "needs_review"
     },
     "timeSignature": {
       "value": null,
-      "factId": "unresolved_time_signature",
+      "factId": "fact_unresolved_time_signature",
       "status": "needs_review"
     },
     "tonality": {
       "tonic": null,
       "mode": null,
-      "factId": "unresolved_tonality",
+      "factId": "fact_unresolved_tonality",
       "status": "needs_review"
     },
     "harmony": {
       "chordProgression": {
         "value": [],
-        "factId": "unresolved_chords",
+        "factId": "fact_unresolved_chords",
         "status": "needs_review"
       }
     },
@@ -325,7 +348,6 @@ AIが追加候補として提示した内容。原文にない値を含む。
       "status": "needs_review"
     },
     "melody": {
-      "mainInstrumentId": null,
       "motif": null,
       "range": null,
       "contour": null,
@@ -348,7 +370,7 @@ AIが追加候補として提示した内容。原文にない値を含む。
       "start": { "bar": 1, "beat": 1 },
       "end": { "bar": 1, "beat": 4 },
       "chord": null,
-      "factId": "unresolved_chord_bar_1",
+      "factId": "fact_unresolved_chord_bar_1",
       "status": "needs_review"
     }
   ]
@@ -366,7 +388,7 @@ AIが追加候補として提示した内容。原文にない値を含む。
     "subdivision": null,
     "swing": null,
     "accentPattern": [],
-    "factId": "unresolved_rhythm",
+    "factId": "fact_unresolved_rhythm",
     "status": "needs_review"
   }
 }
@@ -377,12 +399,11 @@ AIが追加候補として提示した内容。原文にない値を含む。
 ```json
 {
   "melody": {
-    "mainInstrumentId": null,
     "motif": null,
     "range": null,
     "contour": null,
     "phraseLengths": [],
-    "factId": "unresolved_melody",
+    "factId": "fact_unresolved_melody",
     "status": "needs_review"
   }
 }
@@ -407,7 +428,7 @@ AIが追加候補として提示した内容。原文にない値を含む。
       "volume": null,
       "presence": null,
       "density": null,
-      "factId": "unresolved_accordion_lead",
+      "factId": "fact_unresolved_accordion_lead",
       "status": "needs_review"
     }
   ],
@@ -504,7 +525,7 @@ AIが追加候補として提示した内容。原文にない値を含む。
   "wetDry": "wet",
   "noise": "low",
   "quality": "old_recording",
-  "factId": "unresolved_texture",
+  "factId": "fact_unresolved_texture",
   "status": "needs_review"
 }
 ```
@@ -525,7 +546,7 @@ AIが追加候補として提示した内容。原文にない値を含む。
 {
   "language": "日本語",
   "theme": "船の旅",
-  "narrator": "船乗り",
+  "narrator": null,
   "storyTimeline": [
     {
       "sectionOccurrenceId": "verse-1",
@@ -542,7 +563,7 @@ AIが追加候補として提示した内容。原文にない値を含む。
       "accent": null,
       "melodyReference": null,
       "vocalMethod": null,
-      "factId": "unresolved_lyrics_phrase"
+      "factId": "fact_unresolved_lyrics_phrase"
     }
   ],
   "chorusRole": "物語の結論",
@@ -574,16 +595,18 @@ AIが追加候補として提示した内容。原文にない値を含む。
   "mainMelodyInstrumentId": "instrument_trumpet",
   "motif": {
     "value": null,
-    "factId": "unresolved_motif",
+    "factId": "fact_unresolved_motif",
     "status": "needs_review"
   },
   "development": [],
   "solos": [],
   "ending": {
     "resolve": false,
-    "lastBar": 12,
+    "lastBar": null,
     "factId": "fact_ending",
-    "status": "confirmed"
+    "status": "confirmed",
+    "lastBarFactId": "fact_unresolved_ending_bar",
+    "lastBarStatus": "needs_review"
   }
 }
 ```
@@ -596,7 +619,8 @@ AIが追加候補として提示した内容。原文にない値を含む。
 
 ```json
 {
-  "id": "unresolved_repeat",
+  "id": "question_repeat",
+  "factId": "fact_unresolved_repeat",
   "targetPath": "design.timeline.repeatPolicy",
   "question": "12小節目だけを繰り返しますか、12小節全体を繰り返しますか？",
   "options": ["bar-12-only", "whole-12-bars"],
@@ -618,11 +642,12 @@ AIが追加候補として提示した内容。原文にない値を含む。
 
 ```json
 {
-  "id": "unresolved_repeat",
+  "id": "question_repeat",
+  "factId": "fact_unresolved_repeat",
   "answer": "whole-12-bars",
   "answeredAt": "ISO-8601",
   "answerSource": "user",
-  "resolvedFactId": "fact_repeat_whole",
+  "resolvedFactId": "fact_resolved_repeat_whole",
   "status": "resolved"
 }
 ```
@@ -642,7 +667,7 @@ AI提案はユーザー承認まで未確定扱いとする。
   "musicType": "song",
   "language": "日本語",
   "theme": "船の旅",
-  "narrator": "船乗り",
+  "narrator": null,
   "storyTimeline": [],
   "phrases": [],
   "vocal": {},
@@ -659,8 +684,13 @@ AI提案はユーザー承認まで未確定扱いとする。
   "schemaVersion": "music-suite-composition-v1",
   "recordId": "mpr_...",
   "musicType": "instrumental",
+  "outputState": "partial",
   "theory": {
-    "tempoBpm": 58,
+    "tempoBpm": {
+      "value": 58,
+      "beatUnit": null,
+      "status": "partial"
+    },
     "timeSignature": null,
     "tonality": null,
     "chordProgression": [],
@@ -673,14 +703,33 @@ AI提案はユーザー承認まで未確定扱いとする。
   "recordingTextures": [],
   "instrumental": {},
   "unresolvedFactIds": [
-    "unresolved_time_signature",
-    "unresolved_tonality",
-    "unresolved_chords"
+    "fact_unresolved_beat_unit",
+    "fact_unresolved_time_signature",
+    "fact_unresolved_tonality",
+    "fact_unresolved_chords"
   ]
 }
 ```
 
-未確定項目は、推測値で埋めず `unresolvedFactIds` に残す。
+`unresolvedFactIds` は、未確定根拠の `fact.id` を格納する。質問の `unresolved.id` は格納しない。
+
+未承認のAI提案は、`pendingSuggestionFactIds` に根拠IDを格納する。
+
+```json
+{
+  "outputState": "partial",
+  "unresolvedFactIds": ["fact_unresolved_tonality"],
+  "pendingSuggestionFactIds": ["fact_suggested_accordion_lead"]
+}
+```
+
+`outputState` は `complete` / `partial` / `blocked` を取る。
+
+- `complete`：確定済み情報だけで出力可能
+- `partial`：未確定または未承認提案を含む
+- `blocked`：必須情報が不足し、エンジンへ送れない
+
+未確定項目や未承認のAI提案は、推測値で埋めず識別可能なまま出力する。作曲エンジンは、これらを確定値として補完してはいけない。
 
 作曲エンジン出力は、将来のmusic-suite仕様を確定済みとして扱わない。スキーマ名は連携境界の候補であり、実装時に仕様確認する。
 
@@ -728,6 +777,25 @@ tp_music_prompt_research_v1
 - 作曲エンジン向け出力
 
 復元時はスキーマバージョン、必須フィールド、根拠ID参照を検証する。
+
+### 14.5 検証規則
+
+保存、復元、エンジン出力の前に、次を検証する。
+
+- すべての `factId` が `facts[].id` に存在する。
+- すべての `sectionDefinitionId` が `timeline.sectionDefinitions[].id` に存在する。
+- すべての `sectionOccurrenceId` が `timeline.occurrences[].occurrenceId` に存在する。
+- すべての `instrumentId` が `design.instruments[].id` に存在する。
+- `unresolved.id` と `fact.id` は別の名前空間として、同じ文字列を使用しない。
+- `unresolved.factId` が `facts[].id` に存在する。
+- `resolvedFactId` が新しい確定根拠を参照し、解決前の未確定根拠を参照しない。
+- 同じ設計値が複数箇所に存在する場合、値と `factId` が矛盾しない。
+- `sourceSpan` の範囲が原文内であり、`originalText.slice(start, end)` が `sourceText` と一致する。
+- `sourceSpan` はUnicodeコードポイント単位である。
+- 未確定値が `confirmed` または確定値としてエンジン出力に入らない。
+- 未承認のAI提案が `confirmed` または確定値としてエンジン出力に入らない。
+- 役割の `factId` が `suggestion` または `unresolved` の根拠を参照する。
+- 楽器の存在を示す `existenceFactId` が `explicit` の根拠を参照する。
 
 ## 15. 将来のAI接続
 
@@ -848,13 +916,22 @@ MusicPromptResearchAIAdapter
       "id": "fact_emotion",
       "category": "interpretation",
       "field": "design.emotionArc",
-      "value": "静けさ",
+      "value": "静かな感情の変化",
       "sourceText": "物語性と静かな感情の変化",
       "sourceSpan": { "start": 79, "end": 91 },
       "status": "needs_review"
     },
     {
-      "id": "unresolved_accordion_lead",
+      "id": "fact_unresolved_emotion_change",
+      "category": "unresolved",
+      "field": "design.emotionArc.change",
+      "value": null,
+      "sourceText": "物語性と静かな感情の変化",
+      "sourceSpan": { "start": 79, "end": 91 },
+      "status": "needs_review"
+    },
+    {
+      "id": "fact_suggested_accordion_lead",
       "category": "suggestion",
       "field": "design.instruments.instrument_accordion.roles.lead",
       "value": "主旋律",
@@ -862,7 +939,7 @@ MusicPromptResearchAIAdapter
       "status": "needs_review"
     },
     {
-      "id": "unresolved_fiddle_bass",
+      "id": "fact_suggested_fiddle_bass",
       "category": "suggestion",
       "field": "design.instruments.instrument_fiddle.roles.bass",
       "value": "ベース",
@@ -870,9 +947,44 @@ MusicPromptResearchAIAdapter
       "status": "needs_review"
     },
     {
-      "id": "unresolved_tonic",
+      "id": "fact_unresolved_tonic",
       "category": "unresolved",
       "field": "design.theory.tonality.tonic",
+      "value": null,
+      "sourceText": "",
+      "status": "needs_review"
+    },
+    {
+      "id": "fact_accordion_exists",
+      "category": "explicit",
+      "field": "design.instruments.instrument_accordion",
+      "value": "アコーディオン",
+      "sourceText": "アコーディオン",
+      "sourceSpan": { "start": 57, "end": 64 },
+      "status": "confirmed"
+    },
+    {
+      "id": "fact_fiddle_exists",
+      "category": "explicit",
+      "field": "design.instruments.instrument_fiddle",
+      "value": "低音フィドル",
+      "sourceText": "低音フィドル",
+      "sourceSpan": { "start": 65, "end": 71 },
+      "status": "confirmed"
+    },
+    {
+      "id": "fact_unresolved_bell_type",
+      "category": "unresolved",
+      "field": "design.environmentSounds.sound_bell.type",
+      "value": null,
+      "sourceText": "鐘",
+      "sourceSpan": { "start": 77, "end": 78 },
+      "status": "needs_review"
+    },
+    {
+      "id": "fact_unresolved_beat_unit",
+      "category": "unresolved",
+      "field": "design.theory.tempoBpm.beatUnit",
       "value": null,
       "sourceText": "",
       "status": "needs_review"
@@ -909,11 +1021,34 @@ MusicPromptResearchAIAdapter
           "end": { "bar": null, "beat": null },
           "repeatOf": null,
           "variation": "original"
+        },
+        {
+          "occurrenceId": "chorus-1",
+          "sectionDefinitionId": "section_chorus",
+          "start": { "bar": null, "beat": null },
+          "end": { "bar": null, "beat": null },
+          "repeatOf": null,
+          "variation": "original"
+        },
+        {
+          "occurrenceId": "outro-1",
+          "sectionDefinitionId": "section_outro",
+          "start": { "bar": null, "beat": null },
+          "end": { "bar": null, "beat": null },
+          "repeatOf": null,
+          "variation": "original"
         }
       ]
     },
     "theory": {
-      "tempoBpm": { "value": 68, "factId": "fact_tempo", "status": "confirmed" },
+      "tempoBpm": {
+        "value": 68,
+        "beatUnit": null,
+        "factId": "fact_tempo",
+        "status": "confirmed",
+        "beatUnitFactId": "fact_unresolved_beat_unit",
+        "beatUnitStatus": "needs_review"
+      },
       "timeSignature": { "value": "6/8", "factId": "fact_time_signature", "status": "confirmed" },
       "tonality": {
         "tonic": null,
@@ -926,10 +1061,11 @@ MusicPromptResearchAIAdapter
       {
         "id": "instrument_accordion",
         "name": "アコーディオン",
+          "existenceFactId": "fact_accordion_exists",
         "roles": [
           {
             "role": "lead",
-            "factId": "unresolved_accordion_lead",
+            "factId": "fact_suggested_accordion_lead",
             "status": "needs_review"
           }
         ],
@@ -938,10 +1074,11 @@ MusicPromptResearchAIAdapter
       {
         "id": "instrument_fiddle",
         "name": "低音フィドル",
+        "existenceFactId": "fact_fiddle_exists",
         "roles": [
           {
             "role": "bass",
-            "factId": "unresolved_fiddle_bass",
+            "factId": "fact_suggested_fiddle_bass",
             "status": "needs_review"
           }
         ],
@@ -959,15 +1096,14 @@ MusicPromptResearchAIAdapter
       {
         "id": "sound_bell",
         "name": "鐘",
-        "type": "effect",
-        "factId": "fact_bell",
-        "status": "confirmed"
+        "type": null,
+        "factId": "fact_unresolved_bell_type",
+        "status": "needs_review"
       }
     ],
     "recordingTextures": [],
     "lyrics": {
       "language": "日本語",
-      "narrator": "船乗り",
       "storyTimeline": [],
       "phrases": [],
       "vocal": {
@@ -981,19 +1117,52 @@ MusicPromptResearchAIAdapter
     "emotionArc": [
       {
         "sectionOccurrenceId": "verse-1",
-        "emotion": "静けさ",
-        "factId": "fact_emotion",
+        "emotion": null,
+        "factId": "fact_unresolved_emotion_change",
+        "status": "needs_review"
+      },
+      {
+        "sectionOccurrenceId": "chorus-1",
+        "emotion": null,
+        "factId": "fact_unresolved_emotion_change",
         "status": "needs_review"
       }
     ]
   },
   "unresolved": [
     {
-      "id": "unresolved_tonic",
-      "factId": "unresolved_tonic",
+      "id": "question_tonic",
+      "factId": "fact_unresolved_tonic",
       "targetPath": "design.theory.tonality.tonic",
       "question": "主音を指定しますか？",
       "options": [],
+      "answer": null,
+      "status": "needs_review"
+    },
+    {
+      "id": "question_bell_type",
+      "factId": "fact_unresolved_bell_type",
+      "targetPath": "design.environmentSounds.sound_bell.type",
+      "question": "鐘は環境音ですか、効果音ですか？",
+      "options": ["environment", "effect"],
+      "answer": null,
+      "status": "needs_review"
+    },
+    {
+      "id": "question_emotion_change",
+      "factId": "fact_unresolved_emotion_change",
+      "targetPath": "design.emotionArc",
+      "question": "静かな感情からどのような変化をさせますか？",
+      "options": [],
+      "answer": null,
+      "status": "needs_review"
+    },
+    {
+      "id": "question_beat_unit",
+      "factId": "fact_unresolved_beat_unit",
+      "targetPath": "design.theory.tempoBpm.beatUnit",
+      "question": "BPMは四分音符基準ですか、付点四分音符基準ですか？",
+      "options": ["quarter_note", "dotted_quarter_note"],
       "answer": null,
       "status": "needs_review"
     }
@@ -1075,7 +1244,7 @@ MusicPromptResearchAIAdapter
       "status": "confirmed"
     },
     {
-      "id": "unresolved_repeat",
+      "id": "fact_unresolved_repeat",
       "category": "unresolved",
       "field": "design.timeline.repeatPolicy",
       "value": null,
@@ -1083,7 +1252,7 @@ MusicPromptResearchAIAdapter
       "status": "needs_review"
     },
     {
-      "id": "unresolved_time_signature",
+      "id": "fact_unresolved_time_signature",
       "category": "unresolved",
       "field": "design.theory.timeSignature",
       "value": null,
@@ -1091,7 +1260,7 @@ MusicPromptResearchAIAdapter
       "status": "needs_review"
     },
     {
-      "id": "unresolved_tonality",
+      "id": "fact_unresolved_tonality",
       "category": "unresolved",
       "field": "design.theory.tonality",
       "value": null,
@@ -1099,7 +1268,7 @@ MusicPromptResearchAIAdapter
       "status": "needs_review"
     },
     {
-      "id": "unresolved_chords",
+      "id": "fact_unresolved_chords",
       "category": "unresolved",
       "field": "design.theory.harmony.chordProgression",
       "value": null,
@@ -1107,7 +1276,7 @@ MusicPromptResearchAIAdapter
       "status": "needs_review"
     },
     {
-      "id": "unresolved_rhythm",
+      "id": "fact_unresolved_rhythm",
       "category": "unresolved",
       "field": "design.theory.rhythm",
       "value": null,
@@ -1115,7 +1284,7 @@ MusicPromptResearchAIAdapter
       "status": "needs_review"
     },
     {
-      "id": "unresolved_melody",
+      "id": "fact_unresolved_melody",
       "category": "unresolved",
       "field": "design.theory.melody",
       "value": null,
@@ -1123,7 +1292,7 @@ MusicPromptResearchAIAdapter
       "status": "needs_review"
     },
     {
-      "id": "unresolved_piano_harmony",
+      "id": "fact_suggested_piano_harmony",
       "category": "suggestion",
       "field": "design.instruments.instrument_piano.roles.harmony",
       "value": "和声",
@@ -1131,7 +1300,7 @@ MusicPromptResearchAIAdapter
       "status": "needs_review"
     },
     {
-      "id": "unresolved_drums_rhythm",
+      "id": "fact_suggested_drums_rhythm",
       "category": "suggestion",
       "field": "design.instruments.instrument_drums.roles.rhythm",
       "value": "リズム",
@@ -1139,7 +1308,7 @@ MusicPromptResearchAIAdapter
       "status": "needs_review"
     },
     {
-      "id": "unresolved_bass",
+      "id": "fact_suggested_bass",
       "category": "suggestion",
       "field": "design.instruments.instrument_bass.roles.bass",
       "value": "ベース",
@@ -1147,10 +1316,62 @@ MusicPromptResearchAIAdapter
       "status": "needs_review"
     },
     {
-      "id": "unresolved_trumpet_lead",
+      "id": "fact_suggested_trumpet_lead",
       "category": "suggestion",
       "field": "design.instruments.instrument_trumpet.roles.lead",
       "value": "主旋律",
+      "sourceText": "",
+      "status": "needs_review"
+    },
+    {
+      "id": "fact_piano_exists",
+      "category": "explicit",
+      "field": "design.instruments.instrument_piano",
+      "value": "アップライトピアノ",
+      "sourceText": "アップライトピアノ",
+      "sourceSpan": { "start": 27, "end": 36 },
+      "status": "confirmed"
+    },
+    {
+      "id": "fact_drums_exists",
+      "category": "explicit",
+      "field": "design.instruments.instrument_drums",
+      "value": "ブラシドラム",
+      "sourceText": "ブラシドラム",
+      "sourceSpan": { "start": 37, "end": 43 },
+      "status": "confirmed"
+    },
+    {
+      "id": "fact_bass_exists",
+      "category": "explicit",
+      "field": "design.instruments.instrument_bass",
+      "value": "ウッドベース",
+      "sourceText": "ウッドベース",
+      "sourceSpan": { "start": 44, "end": 50 },
+      "status": "confirmed"
+    },
+    {
+      "id": "fact_trumpet_exists",
+      "category": "explicit",
+      "field": "design.instruments.instrument_trumpet",
+      "value": "ミュートトランペット",
+      "sourceText": "ミュートトランペット",
+      "sourceSpan": { "start": 51, "end": 61 },
+      "status": "confirmed"
+    },
+    {
+      "id": "fact_unresolved_ending_bar",
+      "category": "unresolved",
+      "field": "design.instrumental.ending.lastBar",
+      "value": null,
+      "sourceText": "",
+      "status": "needs_review"
+    },
+    {
+      "id": "fact_unresolved_beat_unit",
+      "category": "unresolved",
+      "field": "design.theory.tempoBpm.beatUnit",
+      "value": null,
       "sourceText": "",
       "status": "needs_review"
     }
@@ -1177,15 +1398,15 @@ MusicPromptResearchAIAdapter
         {
           "occurrenceId": "blues-1",
           "sectionDefinitionId": "section_blues",
-          "start": { "bar": 1, "beat": 1 },
-          "end": { "bar": 12, "beat": 4 },
+          "start": { "bar": 1, "beat": null },
+          "end": { "bar": 12, "beat": null },
           "repeatOf": null,
           "variation": "original"
         }
       ],
       "repeatPolicy": {
         "value": null,
-        "factId": "unresolved_repeat",
+        "factId": "fact_unresolved_repeat",
         "status": "needs_review",
         "options": ["bar-12-only", "whole-12-bars"]
       }
@@ -1193,38 +1414,40 @@ MusicPromptResearchAIAdapter
     "theory": {
       "tempoBpm": {
         "value": 58,
+        "beatUnit": null,
         "factId": "fact_tempo",
-        "status": "confirmed"
+        "status": "confirmed",
+        "beatUnitFactId": "fact_unresolved_beat_unit",
+        "beatUnitStatus": "needs_review"
       },
       "timeSignature": {
         "value": null,
-        "factId": "unresolved_time_signature",
+        "factId": "fact_unresolved_time_signature",
         "status": "needs_review"
       },
       "tonality": {
         "tonic": null,
         "mode": null,
-        "factId": "unresolved_tonality",
+        "factId": "fact_unresolved_tonality",
         "status": "needs_review"
       },
       "harmony": {
         "chordProgression": {
           "value": [],
-          "factId": "unresolved_chords",
+          "factId": "fact_unresolved_chords",
           "status": "needs_review"
         }
       },
       "rhythm": {
         "groove": null,
         "swing": null,
-        "factId": "unresolved_rhythm",
+        "factId": "fact_unresolved_rhythm",
         "status": "needs_review"
       },
       "melody": {
-        "mainInstrumentId": "instrument_trumpet",
         "motif": null,
         "range": null,
-        "factId": "unresolved_melody",
+        "factId": "fact_unresolved_melody",
         "status": "needs_review"
       }
     },
@@ -1232,10 +1455,11 @@ MusicPromptResearchAIAdapter
       {
         "id": "instrument_piano",
         "name": "アップライトピアノ",
+        "existenceFactId": "fact_piano_exists",
         "roles": [
           {
             "role": "harmony",
-            "factId": "unresolved_piano_harmony",
+            "factId": "fact_suggested_piano_harmony",
             "status": "needs_review"
           }
         ],
@@ -1244,10 +1468,11 @@ MusicPromptResearchAIAdapter
       {
         "id": "instrument_drums",
         "name": "ブラシドラム",
+        "existenceFactId": "fact_drums_exists",
         "roles": [
           {
             "role": "rhythm",
-            "factId": "unresolved_drums_rhythm",
+            "factId": "fact_suggested_drums_rhythm",
             "status": "needs_review"
           }
         ],
@@ -1256,10 +1481,11 @@ MusicPromptResearchAIAdapter
       {
         "id": "instrument_bass",
         "name": "ウッドベース",
+        "existenceFactId": "fact_bass_exists",
         "roles": [
           {
             "role": "bass",
-            "factId": "unresolved_bass",
+            "factId": "fact_suggested_bass",
             "status": "needs_review"
           }
         ],
@@ -1268,10 +1494,11 @@ MusicPromptResearchAIAdapter
       {
         "id": "instrument_trumpet",
         "name": "ミュートトランペット",
+        "existenceFactId": "fact_trumpet_exists",
         "roles": [
           {
             "role": "lead",
-            "factId": "unresolved_trumpet_lead",
+            "factId": "fact_suggested_trumpet_lead",
             "status": "needs_review"
           }
         ],
@@ -1283,22 +1510,26 @@ MusicPromptResearchAIAdapter
     "lyrics": null,
     "instrumental": {
       "mainMelodyInstrumentId": null,
+      "mainMelodyFactId": "fact_unresolved_melody",
+      "mainMelodyStatus": "needs_review",
       "motif": null,
       "development": [],
       "solos": [],
       "ending": {
         "resolve": false,
-        "lastBar": 12,
+        "lastBar": null,
         "factId": "fact_ending",
-        "status": "confirmed"
+        "status": "confirmed",
+        "lastBarFactId": "fact_unresolved_ending_bar",
+        "lastBarStatus": "needs_review"
       }
     },
     "emotionArc": []
   },
   "unresolved": [
     {
-      "id": "unresolved_repeat",
-      "factId": "unresolved_repeat",
+      "id": "question_repeat",
+      "factId": "fact_unresolved_repeat",
       "targetPath": "design.timeline.repeatPolicy",
       "question": "12小節目だけを繰り返しますか、12小節全体を繰り返しますか？",
       "options": ["bar-12-only", "whole-12-bars"],
@@ -1315,8 +1546,8 @@ MusicPromptResearchAIAdapter
       "status": "needs_review"
     },
     {
-      "id": "unresolved_time_signature",
-      "factId": "unresolved_time_signature",
+      "id": "question_time_signature",
+      "factId": "fact_unresolved_time_signature",
       "targetPath": "design.theory.timeSignature",
       "question": "拍子を指定しますか？",
       "options": [],
@@ -1324,8 +1555,8 @@ MusicPromptResearchAIAdapter
       "status": "needs_review"
     },
     {
-      "id": "unresolved_tonality",
-      "factId": "unresolved_tonality",
+      "id": "question_tonality",
+      "factId": "fact_unresolved_tonality",
       "targetPath": "design.theory.tonality",
       "question": "調性を指定しますか？",
       "options": [],
@@ -1333,10 +1564,28 @@ MusicPromptResearchAIAdapter
       "status": "needs_review"
     },
     {
-      "id": "unresolved_chords",
-      "factId": "unresolved_chords",
+      "id": "question_chords",
+      "factId": "fact_unresolved_chords",
       "targetPath": "design.theory.harmony.chordProgression",
       "question": "コード進行を指定しますか？",
+      "options": [],
+      "answer": null,
+      "status": "needs_review"
+    },
+    {
+      "id": "question_ending_bar",
+      "factId": "fact_unresolved_ending_bar",
+      "targetPath": "design.instrumental.ending.lastBar",
+      "question": "最後の音がある小節を指定しますか？",
+      "options": [],
+      "answer": null,
+      "status": "needs_review"
+    },
+    {
+      "id": "question_beat_unit",
+      "factId": "fact_unresolved_beat_unit",
+      "targetPath": "design.theory.tempoBpm.beatUnit",
+      "question": "BPMは何を1拍としているかを指定しますか？",
       "options": [],
       "answer": null,
       "status": "needs_review"
