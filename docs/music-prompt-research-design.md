@@ -119,7 +119,18 @@ IDの名前空間は次のように分離する。
 - `note`：補足
 - `analysisRunId`：解析実行ID
 
-`sourceSpan` は、原文が変更されない前提で位置を保持する。開始位置は0始まり、終了位置は半開区間（`start` を含み `end` を含まない）とする。位置はUnicodeコードポイント単位で数える。実装言語間でUTF-16コード単位とUnicodeコードポイントを混同しない。
+`sourceSpan` は、原文が変更されない前提で位置を保持する。開始位置は0始まり、終了位置は半開区間（`start` を含み `end` を含まない）とする。位置はUnicodeコードポイント単位で数える。
+
+JavaScriptの `String.slice()` はUTF-16コード単位で位置を数えるため、`sourceSpan` の検証に直接使わない。検証は、まずUnicodeコードポイント配列へ変換してから半開区間を切り出す。
+
+```text
+codePoints = Array.from(originalText)
+sourceText = codePoints.slice(start, end).join("")
+```
+
+例：`originalText = "A😀B"` の場合、コードポイント配列は `["A","😀","B"]` である。`sourceSpan {start:1,end:2}` は `😀` を指す。JavaScriptの `originalText.slice(1,2)` は、絵文字の上位サロゲートだけを返すため、この検証には使用しない。
+
+実装言語間で位置が一致するよう、UTF-16コード単位ではなくUnicodeコードポイント単位で数える。結合文字を含む場合も、コードポイント単位の定義を維持する。
 
 原文に根拠がない項目を `explicit` にしてはいけない。
 
@@ -243,6 +254,10 @@ AIが追加候補として提示した内容。原文にない値を含む。
 - 拍番号は、該当する拍子の第1拍を1とする。
 - 開始位置はその小節・拍を含む。
 - 終了位置はその小節・拍を含まない。
+- `beat: null` は拍番号を指定せず、小節単位の境界を表す。
+- 開始位置で `beat: null` の場合は、その小節の先頭を指す。
+- 終了位置で `beat: null` の場合は、その小節の終端を指す（半開区間では、その小節の直後を指す）。
+- したがって、拍子未定でも `end: {bar:12, beat:null}` は「12小節目の終端」を表せる。
 - 拍子が未確定なら、1小節の拍数を確定しない。
 - BPMは「1拍が何秒か」を示す基準を保持する。
 - 6/8拍子で四分音符基準か付点四分音符基準かが不明な場合、拍の基準を未確定にする。
@@ -450,6 +465,15 @@ AIが追加候補として提示した内容。原文にない値を含む。
 - `pad`
 
 「その他」で一括処理しない。役割が不明な場合は未確定項目を残す。
+
+役割の根拠は、4分類のいずれでもよい。
+
+- 原文に役割が明示されている場合は `explicit`
+- 文意から役割を読み取った場合は `interpretation`
+- AIが追加候補として提示した場合は `suggestion`
+- 役割が不明な場合は `unresolved`
+
+役割の `factId` は、分類と承認状態を含む根拠を参照する。`suggestion` はユーザー承認まで `needs_review` とし、承認後は `confirmed` にする。
 
 ### 8.2 楽器間の関係
 
@@ -706,12 +730,37 @@ AI提案はユーザー承認まで未確定扱いとする。
     "fact_unresolved_beat_unit",
     "fact_unresolved_time_signature",
     "fact_unresolved_tonality",
-    "fact_unresolved_chords"
+    "fact_unresolved_chords",
+    "fact_unresolved_rhythm",
+    "fact_unresolved_melody_characteristics",
+    "fact_unresolved_main_melody_instrument",
+    "fact_unresolved_repeat",
+    "fact_unresolved_ending_bar"
+  ],
+  "pendingSuggestionFactIds": [
+    "fact_suggested_piano_harmony",
+    "fact_suggested_drums_rhythm",
+    "fact_suggested_bass",
+    "fact_suggested_trumpet_lead"
   ]
 }
 ```
 
-`unresolvedFactIds` は、未確定根拠の `fact.id` を格納する。質問の `unresolved.id` は格納しない。
+`unresolvedFactIds` は、作曲エンジン出力対象に影響する未確定根拠の `fact.id` を格納する。質問の `unresolved.id` は格納しない。
+
+対象範囲は、作曲エンジン出力の各項目に対応する根拠である。少なくとも以下を欠落させない。
+
+- BPMの拍基準
+- 拍子
+- 調性
+- コード進行
+- リズム・グルーヴ
+- メロディの特徴
+- 主旋律担当楽器
+- 反復対象
+- 終端位置
+
+作曲出力に関係しない歌詞の未確定情報は含めない。未確定項目が出力対象に影響する場合は、`unresolvedFactIds` に必ず含める。
 
 未承認のAI提案は、`pendingSuggestionFactIds` に根拠IDを格納する。
 
@@ -790,11 +839,21 @@ tp_music_prompt_research_v1
 - `unresolved.factId` が `facts[].id` に存在する。
 - `resolvedFactId` が新しい確定根拠を参照し、解決前の未確定根拠を参照しない。
 - 同じ設計値が複数箇所に存在する場合、値と `factId` が矛盾しない。
-- `sourceSpan` の範囲が原文内であり、`originalText.slice(start, end)` が `sourceText` と一致する。
+- `sourceSpan` の範囲が原文内であり、`Array.from(originalText).slice(start, end).join("")` が `sourceText` と一致する。
 - `sourceSpan` はUnicodeコードポイント単位である。
 - 未確定値が `confirmed` または確定値としてエンジン出力に入らない。
 - 未承認のAI提案が `confirmed` または確定値としてエンジン出力に入らない。
-- 役割の `factId` が `suggestion` または `unresolved` の根拠を参照する。
+- `unresolvedFactIds` が、作曲出力対象に影響する `category:"unresolved"` の `status:"needs_review"` 根拠を欠落させない。
+- `pendingSuggestionFactIds` が、作曲出力対象に影響する `category:"suggestion"` の `status:"needs_review"` 根拠を欠落させない。
+- `unresolvedFactIds` と `pendingSuggestionFactIds` に `unresolved.id` を格納しない。
+- 役割の `factId` が `facts` の根拠を参照する。
+- 役割の根拠分類と承認状態が整合する。
+  - `explicit`：`confirmed` または `needs_review`
+  - `interpretation`：`confirmed`、`needs_review` または `rejected`
+  - `suggestion`：`confirmed`、`needs_review` または `rejected`
+  - `unresolved`：`needs_review`
+- `suggestion` の `confirmed` は、ユーザー承認済みであることを示す。
+- `unresolved` の値が `confirmed` または確定値として出力されない。
 - 楽器の存在を示す `existenceFactId` が `explicit` の根拠を参照する。
 
 ## 15. 将来のAI接続
@@ -895,6 +954,51 @@ MusicPromptResearchAIAdapter
       "status": "needs_review"
     },
     {
+      "id": "fact_language",
+      "category": "explicit",
+      "field": "design.lyrics.language",
+      "value": "日本語",
+      "sourceText": "日本語",
+      "sourceSpan": { "start": 10, "end": 13 },
+      "status": "confirmed"
+    },
+    {
+      "id": "fact_section_intro",
+      "category": "explicit",
+      "field": "design.timeline.sectionDefinitions.section_intro",
+      "value": "Intro",
+      "sourceText": "Intro",
+      "sourceSpan": { "start": 95, "end": 100 },
+      "status": "confirmed"
+    },
+    {
+      "id": "fact_section_verse",
+      "category": "explicit",
+      "field": "design.timeline.sectionDefinitions.section_verse",
+      "value": "Verse",
+      "sourceText": "Verse",
+      "sourceSpan": { "start": 101, "end": 106 },
+      "status": "confirmed"
+    },
+    {
+      "id": "fact_section_chorus",
+      "category": "explicit",
+      "field": "design.timeline.sectionDefinitions.section_chorus",
+      "value": "Chorus",
+      "sourceText": "Chorus",
+      "sourceSpan": { "start": 107, "end": 113 },
+      "status": "confirmed"
+    },
+    {
+      "id": "fact_section_outro",
+      "category": "explicit",
+      "field": "design.timeline.sectionDefinitions.section_outro",
+      "value": "Outro",
+      "sourceText": "Outro",
+      "sourceSpan": { "start": 114, "end": 119 },
+      "status": "confirmed"
+    },
+    {
       "id": "fact_minor",
       "category": "interpretation",
       "field": "design.theory.tonality.mode",
@@ -913,19 +1017,10 @@ MusicPromptResearchAIAdapter
       "status": "confirmed"
     },
     {
-      "id": "fact_emotion",
-      "category": "interpretation",
+      "id": "fact_suggested_emotion_change",
+      "category": "suggestion",
       "field": "design.emotionArc",
       "value": "静かな感情の変化",
-      "sourceText": "物語性と静かな感情の変化",
-      "sourceSpan": { "start": 79, "end": 91 },
-      "status": "needs_review"
-    },
-    {
-      "id": "fact_unresolved_emotion_change",
-      "category": "unresolved",
-      "field": "design.emotionArc.change",
-      "value": null,
       "sourceText": "物語性と静かな感情の変化",
       "sourceSpan": { "start": 79, "end": 91 },
       "status": "needs_review"
@@ -1000,10 +1095,10 @@ MusicPromptResearchAIAdapter
     },
     "timeline": {
       "sectionDefinitions": [
-        { "id": "section_intro", "name": "Intro" },
-        { "id": "section_verse", "name": "Verse" },
-        { "id": "section_chorus", "name": "Chorus" },
-        { "id": "section_outro", "name": "Outro" }
+        { "id": "section_intro", "name": "Intro", "factId": "fact_section_intro", "status": "confirmed" },
+        { "id": "section_verse", "name": "Verse", "factId": "fact_section_verse", "status": "confirmed" },
+        { "id": "section_chorus", "name": "Chorus", "factId": "fact_section_chorus", "status": "confirmed" },
+        { "id": "section_outro", "name": "Outro", "factId": "fact_section_outro", "status": "confirmed" }
       ],
       "occurrences": [
         {
@@ -1103,7 +1198,11 @@ MusicPromptResearchAIAdapter
     ],
     "recordingTextures": [],
     "lyrics": {
-      "language": "日本語",
+      "language": {
+        "value": "日本語",
+        "factId": "fact_language",
+        "status": "confirmed"
+      },
       "storyTimeline": [],
       "phrases": [],
       "vocal": {
@@ -1118,13 +1217,13 @@ MusicPromptResearchAIAdapter
       {
         "sectionOccurrenceId": "verse-1",
         "emotion": null,
-        "factId": "fact_unresolved_emotion_change",
+        "factId": "fact_suggested_emotion_change",
         "status": "needs_review"
       },
       {
         "sectionOccurrenceId": "chorus-1",
         "emotion": null,
-        "factId": "fact_unresolved_emotion_change",
+        "factId": "fact_suggested_emotion_change",
         "status": "needs_review"
       }
     ]
@@ -1145,15 +1244,6 @@ MusicPromptResearchAIAdapter
       "targetPath": "design.environmentSounds.sound_bell.type",
       "question": "鐘は環境音ですか、効果音ですか？",
       "options": ["environment", "effect"],
-      "answer": null,
-      "status": "needs_review"
-    },
-    {
-      "id": "question_emotion_change",
-      "factId": "fact_unresolved_emotion_change",
-      "targetPath": "design.emotionArc",
-      "question": "静かな感情からどのような変化をさせますか？",
-      "options": [],
       "answer": null,
       "status": "needs_review"
     },
@@ -1249,6 +1339,7 @@ MusicPromptResearchAIAdapter
       "field": "design.timeline.repeatPolicy",
       "value": null,
       "sourceText": "12小節目だけを繰り返すのか、12小節全体を繰り返すのかは未確定。",
+      "sourceSpan": { "start": 74, "end": 107 },
       "status": "needs_review"
     },
     {
@@ -1284,9 +1375,17 @@ MusicPromptResearchAIAdapter
       "status": "needs_review"
     },
     {
-      "id": "fact_unresolved_melody",
+      "id": "fact_unresolved_melody_characteristics",
       "category": "unresolved",
       "field": "design.theory.melody",
+      "value": null,
+      "sourceText": "",
+      "status": "needs_review"
+    },
+    {
+      "id": "fact_unresolved_main_melody_instrument",
+      "category": "unresolved",
+      "field": "design.instrumental.mainMelodyInstrumentId",
       "value": null,
       "sourceText": "",
       "status": "needs_review"
@@ -1447,7 +1546,7 @@ MusicPromptResearchAIAdapter
       "melody": {
         "motif": null,
         "range": null,
-        "factId": "fact_unresolved_melody",
+        "factId": "fact_unresolved_melody_characteristics",
         "status": "needs_review"
       }
     },
@@ -1510,7 +1609,7 @@ MusicPromptResearchAIAdapter
     "lyrics": null,
     "instrumental": {
       "mainMelodyInstrumentId": null,
-      "mainMelodyFactId": "fact_unresolved_melody",
+      "mainMelodyFactId": "fact_unresolved_main_melody_instrument",
       "mainMelodyStatus": "needs_review",
       "motif": null,
       "development": [],
@@ -1568,6 +1667,24 @@ MusicPromptResearchAIAdapter
       "factId": "fact_unresolved_chords",
       "targetPath": "design.theory.harmony.chordProgression",
       "question": "コード進行を指定しますか？",
+      "options": [],
+      "answer": null,
+      "status": "needs_review"
+    },
+    {
+      "id": "question_melody_characteristics",
+      "factId": "fact_unresolved_melody_characteristics",
+      "targetPath": "design.theory.melody",
+      "question": "メロディのモチーフ・音域・動きを指定しますか？",
+      "options": [],
+      "answer": null,
+      "status": "needs_review"
+    },
+    {
+      "id": "question_main_melody_instrument",
+      "factId": "fact_unresolved_main_melody_instrument",
+      "targetPath": "design.instrumental.mainMelodyInstrumentId",
+      "question": "主旋律を担当する楽器を指定しますか？",
       "options": [],
       "answer": null,
       "status": "needs_review"
