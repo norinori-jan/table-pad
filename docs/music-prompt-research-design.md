@@ -792,7 +792,24 @@ AI提案はユーザー承認まで未確定扱いとする。
 tp_music_prompt_research_v1
 ```
 
-保存単位は研究レコード1件。複数レコードを配列で保存する。
+保存値は複数の研究レコードと、研究レコード本体とは別管理する研究補助データを含むstorage envelopeとする。研究レコード自体の `schemaVersion: music-prompt-research-v2` は維持し、storage envelopeの `storageVersion` と混同しない。
+
+```json
+{
+  "storageVersion": 1,
+  "updatedAt": "ISO-8601",
+  "records": [],
+  "generationObservations": [],
+  "analysisCandidates": []
+}
+```
+
+- `records`：研究レコード本体。各レコードは本書4章のv2契約に従う。
+- `generationObservations`：Suno等の生成結果についてユーザーが観察した記録。各項目は `recordId` と独立した `observationSchemaVersion` を持つ。
+- `analysisCandidates`：AI解析から得た検証済み候補。確定済み研究レコードへ適用する前の隔離領域とする。
+- 研究レコード単体JSON出力は補助データを混在させない。必要な場合は、補助データを含む研究パッケージを別形式として明示する。
+
+このキーの初期実装はlocalStorageを想定するが、複数タブ同時編集の完全な排他制御を保証するものではない。
 
 ### 14.2 編集
 
@@ -905,8 +922,12 @@ MusicPromptResearchAIAdapter
       "field": "design.theory.timeSignature",
       "value": "6/8",
       "sourceText": "6/8拍子",
-      "sourceSpan": { "start": 26, "end": 31 },
-      "status": "confirmed"
+      "sourceSpan": {
+        "start": 26,
+        "end": 31
+      },
+      "status": "confirmed",
+      "origin": "prompt"
     },
     {
       "id": "fact_tempo",
@@ -914,8 +935,12 @@ MusicPromptResearchAIAdapter
       "field": "design.theory.tempoBpm",
       "value": 68,
       "sourceText": "68 BPM",
-      "sourceSpan": { "start": 32, "end": 38 },
-      "status": "confirmed"
+      "sourceSpan": {
+        "start": 32,
+        "end": 38
+      },
+      "status": "confirmed",
+      "origin": "prompt"
     },
     {
       "id": "fact_ship_creak",
@@ -923,8 +948,12 @@ MusicPromptResearchAIAdapter
       "field": "design.environmentSounds",
       "value": "船の軋み",
       "sourceText": "船の軋み",
-      "sourceSpan": { "start": 72, "end": 76 },
-      "status": "confirmed"
+      "sourceSpan": {
+        "start": 72,
+        "end": 76
+      },
+      "status": "confirmed",
+      "origin": "prompt"
     },
     {
       "id": "fact_bell",
@@ -932,8 +961,12 @@ MusicPromptResearchAIAdapter
       "field": "design.environmentSounds",
       "value": "鐘",
       "sourceText": "鐘",
-      "sourceSpan": { "start": 77, "end": 78 },
-      "status": "confirmed"
+      "sourceSpan": {
+        "start": 77,
+        "end": 78
+      },
+      "status": "confirmed",
+      "origin": "prompt"
     },
     {
       "id": "fact_music_type",
@@ -941,8 +974,12 @@ MusicPromptResearchAIAdapter
       "field": "musicType",
       "value": "song",
       "sourceText": "歌詞",
-      "sourceSpan": { "start": 92, "end": 94 },
-      "status": "confirmed"
+      "sourceSpan": {
+        "start": 92,
+        "end": 94
+      },
+      "status": "confirmed",
+      "origin": "prompt"
     },
     {
       "id": "fact_genre",
@@ -950,8 +987,12 @@ MusicPromptResearchAIAdapter
       "field": "design.basic.genre",
       "value": "日本の静かな船歌",
       "sourceText": "日本語の静かな明治時代風の船歌",
-      "sourceSpan": { "start": 10, "end": 25 },
-      "status": "needs_review"
+      "sourceSpan": {
+        "start": 10,
+        "end": 25
+      },
+      "status": "needs_review",
+      "origin": "ai_analysis"
     },
     {
       "id": "fact_language",
@@ -959,8 +1000,12 @@ MusicPromptResearchAIAdapter
       "field": "design.lyrics.language",
       "value": "日本語",
       "sourceText": "日本語",
-      "sourceSpan": { "start": 10, "end": 13 },
-      "status": "confirmed"
+      "sourceSpan": {
+        "start": 10,
+        "end": 13
+      },
+      "status": "confirmed",
+      "origin": "prompt"
     },
     {
       "id": "fact_section_intro",
@@ -968,8 +1013,12 @@ MusicPromptResearchAIAdapter
       "field": "design.timeline.sectionDefinitions.section_intro",
       "value": "Intro",
       "sourceText": "Intro",
-      "sourceSpan": { "start": 95, "end": 100 },
-      "status": "confirmed"
+      "sourceSpan": {
+        "start": 95,
+        "end": 100
+      },
+      "status": "confirmed",
+      "origin": "prompt"
     },
     {
       "id": "fact_section_verse",
@@ -977,8 +1026,12 @@ MusicPromptResearchAIAdapter
       "field": "design.timeline.sectionDefinitions.section_verse",
       "value": "Verse",
       "sourceText": "Verse",
-      "sourceSpan": { "start": 101, "end": 106 },
-      "status": "confirmed"
+      "sourceSpan": {
+        "start": 101,
+        "end": 106
+      },
+      "status": "confirmed",
+      "origin": "prompt"
     },
     {
       "id": "fact_section_chorus",
@@ -986,8 +1039,12 @@ MusicPromptResearchAIAdapter
       "field": "design.timeline.sectionDefinitions.section_chorus",
       "value": "Chorus",
       "sourceText": "Chorus",
-      "sourceSpan": { "start": 107, "end": 113 },
-      "status": "confirmed"
+      "sourceSpan": {
+        "start": 107,
+        "end": 113
+      },
+      "status": "confirmed",
+      "origin": "prompt"
     },
     {
       "id": "fact_section_outro",
@@ -995,8 +1052,12 @@ MusicPromptResearchAIAdapter
       "field": "design.timeline.sectionDefinitions.section_outro",
       "value": "Outro",
       "sourceText": "Outro",
-      "sourceSpan": { "start": 114, "end": 119 },
-      "status": "confirmed"
+      "sourceSpan": {
+        "start": 114,
+        "end": 119
+      },
+      "status": "confirmed",
+      "origin": "prompt"
     },
     {
       "id": "fact_minor",
@@ -1004,8 +1065,12 @@ MusicPromptResearchAIAdapter
       "field": "design.theory.tonality.mode",
       "value": "minor",
       "sourceText": "短調",
-      "sourceSpan": { "start": 39, "end": 41 },
-      "status": "needs_review"
+      "sourceSpan": {
+        "start": 39,
+        "end": 41
+      },
+      "status": "needs_review",
+      "origin": "ai_analysis"
     },
     {
       "id": "fact_vocal",
@@ -1013,8 +1078,12 @@ MusicPromptResearchAIAdapter
       "field": "design.lyrics.vocal",
       "value": "男性リードと男性ユニゾン",
       "sourceText": "男性リードと男性ユニゾン合唱",
-      "sourceSpan": { "start": 42, "end": 56 },
-      "status": "confirmed"
+      "sourceSpan": {
+        "start": 42,
+        "end": 56
+      },
+      "status": "confirmed",
+      "origin": "prompt"
     },
     {
       "id": "fact_suggested_emotion_change",
@@ -1022,8 +1091,12 @@ MusicPromptResearchAIAdapter
       "field": "design.emotionArc",
       "value": "静かな感情の変化",
       "sourceText": "物語性と静かな感情の変化",
-      "sourceSpan": { "start": 79, "end": 91 },
-      "status": "needs_review"
+      "sourceSpan": {
+        "start": 79,
+        "end": 91
+      },
+      "status": "needs_review",
+      "origin": "ai_analysis"
     },
     {
       "id": "fact_suggested_accordion_lead",
@@ -1031,7 +1104,8 @@ MusicPromptResearchAIAdapter
       "field": "design.instruments.instrument_accordion.roles.lead",
       "value": "主旋律",
       "sourceText": "",
-      "status": "needs_review"
+      "status": "needs_review",
+      "origin": "ai_analysis"
     },
     {
       "id": "fact_suggested_fiddle_bass",
@@ -1039,7 +1113,8 @@ MusicPromptResearchAIAdapter
       "field": "design.instruments.instrument_fiddle.roles.bass",
       "value": "ベース",
       "sourceText": "",
-      "status": "needs_review"
+      "status": "needs_review",
+      "origin": "ai_analysis"
     },
     {
       "id": "fact_unresolved_tonic",
@@ -1047,7 +1122,8 @@ MusicPromptResearchAIAdapter
       "field": "design.theory.tonality.tonic",
       "value": null,
       "sourceText": "",
-      "status": "needs_review"
+      "status": "needs_review",
+      "origin": "ai_analysis"
     },
     {
       "id": "fact_accordion_exists",
@@ -1055,8 +1131,12 @@ MusicPromptResearchAIAdapter
       "field": "design.instruments.instrument_accordion",
       "value": "アコーディオン",
       "sourceText": "アコーディオン",
-      "sourceSpan": { "start": 57, "end": 64 },
-      "status": "confirmed"
+      "sourceSpan": {
+        "start": 57,
+        "end": 64
+      },
+      "status": "confirmed",
+      "origin": "prompt"
     },
     {
       "id": "fact_fiddle_exists",
@@ -1064,8 +1144,12 @@ MusicPromptResearchAIAdapter
       "field": "design.instruments.instrument_fiddle",
       "value": "低音フィドル",
       "sourceText": "低音フィドル",
-      "sourceSpan": { "start": 65, "end": 71 },
-      "status": "confirmed"
+      "sourceSpan": {
+        "start": 65,
+        "end": 71
+      },
+      "status": "confirmed",
+      "origin": "prompt"
     },
     {
       "id": "fact_unresolved_bell_type",
@@ -1073,8 +1157,12 @@ MusicPromptResearchAIAdapter
       "field": "design.environmentSounds.sound_bell.type",
       "value": null,
       "sourceText": "鐘",
-      "sourceSpan": { "start": 77, "end": 78 },
-      "status": "needs_review"
+      "sourceSpan": {
+        "start": 77,
+        "end": 78
+      },
+      "status": "needs_review",
+      "origin": "ai_analysis"
     },
     {
       "id": "fact_unresolved_beat_unit",
@@ -1082,7 +1170,8 @@ MusicPromptResearchAIAdapter
       "field": "design.theory.tempoBpm.beatUnit",
       "value": null,
       "sourceText": "",
-      "status": "needs_review"
+      "status": "needs_review",
+      "origin": "ai_analysis"
     }
   ],
   "design": {
@@ -1095,41 +1184,85 @@ MusicPromptResearchAIAdapter
     },
     "timeline": {
       "sectionDefinitions": [
-        { "id": "section_intro", "name": "Intro", "factId": "fact_section_intro", "status": "confirmed" },
-        { "id": "section_verse", "name": "Verse", "factId": "fact_section_verse", "status": "confirmed" },
-        { "id": "section_chorus", "name": "Chorus", "factId": "fact_section_chorus", "status": "confirmed" },
-        { "id": "section_outro", "name": "Outro", "factId": "fact_section_outro", "status": "confirmed" }
+        {
+          "id": "section_intro",
+          "name": "Intro",
+          "factId": "fact_section_intro",
+          "status": "confirmed"
+        },
+        {
+          "id": "section_verse",
+          "name": "Verse",
+          "factId": "fact_section_verse",
+          "status": "confirmed"
+        },
+        {
+          "id": "section_chorus",
+          "name": "Chorus",
+          "factId": "fact_section_chorus",
+          "status": "confirmed"
+        },
+        {
+          "id": "section_outro",
+          "name": "Outro",
+          "factId": "fact_section_outro",
+          "status": "confirmed"
+        }
       ],
       "occurrences": [
         {
           "occurrenceId": "intro-1",
           "sectionDefinitionId": "section_intro",
-          "start": { "bar": null, "beat": null },
-          "end": { "bar": null, "beat": null },
+          "start": {
+            "bar": null,
+            "beat": null
+          },
+          "end": {
+            "bar": null,
+            "beat": null
+          },
           "repeatOf": null,
           "variation": "original"
         },
         {
           "occurrenceId": "verse-1",
           "sectionDefinitionId": "section_verse",
-          "start": { "bar": null, "beat": null },
-          "end": { "bar": null, "beat": null },
+          "start": {
+            "bar": null,
+            "beat": null
+          },
+          "end": {
+            "bar": null,
+            "beat": null
+          },
           "repeatOf": null,
           "variation": "original"
         },
         {
           "occurrenceId": "chorus-1",
           "sectionDefinitionId": "section_chorus",
-          "start": { "bar": null, "beat": null },
-          "end": { "bar": null, "beat": null },
+          "start": {
+            "bar": null,
+            "beat": null
+          },
+          "end": {
+            "bar": null,
+            "beat": null
+          },
           "repeatOf": null,
           "variation": "original"
         },
         {
           "occurrenceId": "outro-1",
           "sectionDefinitionId": "section_outro",
-          "start": { "bar": null, "beat": null },
-          "end": { "bar": null, "beat": null },
+          "start": {
+            "bar": null,
+            "beat": null
+          },
+          "end": {
+            "bar": null,
+            "beat": null
+          },
           "repeatOf": null,
           "variation": "original"
         }
@@ -1144,7 +1277,11 @@ MusicPromptResearchAIAdapter
         "beatUnitFactId": "fact_unresolved_beat_unit",
         "beatUnitStatus": "needs_review"
       },
-      "timeSignature": { "value": "6/8", "factId": "fact_time_signature", "status": "confirmed" },
+      "timeSignature": {
+        "value": "6/8",
+        "factId": "fact_time_signature",
+        "status": "confirmed"
+      },
       "tonality": {
         "tonic": null,
         "mode": "minor",
@@ -1156,7 +1293,7 @@ MusicPromptResearchAIAdapter
       {
         "id": "instrument_accordion",
         "name": "アコーディオン",
-          "existenceFactId": "fact_accordion_exists",
+        "existenceFactId": "fact_accordion_exists",
         "roles": [
           {
             "role": "lead",
@@ -1243,7 +1380,10 @@ MusicPromptResearchAIAdapter
       "factId": "fact_unresolved_bell_type",
       "targetPath": "design.environmentSounds.sound_bell.type",
       "question": "鐘は環境音ですか、効果音ですか？",
-      "options": ["environment", "effect"],
+      "options": [
+        "environment",
+        "effect"
+      ],
       "answer": null,
       "status": "needs_review"
     },
@@ -1252,7 +1392,10 @@ MusicPromptResearchAIAdapter
       "factId": "fact_unresolved_beat_unit",
       "targetPath": "design.theory.tempoBpm.beatUnit",
       "question": "BPMは四分音符基準ですか、付点四分音符基準ですか？",
-      "options": ["quarter_note", "dotted_quarter_note"],
+      "options": [
+        "quarter_note",
+        "dotted_quarter_note"
+      ],
       "answer": null,
       "status": "needs_review"
     }
@@ -1303,8 +1446,12 @@ MusicPromptResearchAIAdapter
       "field": "design.theory.tempoBpm",
       "value": 58,
       "sourceText": "58 BPM",
-      "sourceSpan": { "start": 20, "end": 26 },
-      "status": "confirmed"
+      "sourceSpan": {
+        "start": 20,
+        "end": 26
+      },
+      "status": "confirmed",
+      "origin": "prompt"
     },
     {
       "id": "fact_ending",
@@ -1312,8 +1459,12 @@ MusicPromptResearchAIAdapter
       "field": "design.instrumental.ending.resolve",
       "value": false,
       "sourceText": "最後の音を解決させない",
-      "sourceSpan": { "start": 62, "end": 73 },
-      "status": "confirmed"
+      "sourceSpan": {
+        "start": 62,
+        "end": 73
+      },
+      "status": "confirmed",
+      "origin": "prompt"
     },
     {
       "id": "fact_music_type",
@@ -1321,8 +1472,12 @@ MusicPromptResearchAIAdapter
       "field": "musicType",
       "value": "instrumental",
       "sourceText": "インストゥルメンタル",
-      "sourceSpan": { "start": 0, "end": 10 },
-      "status": "confirmed"
+      "sourceSpan": {
+        "start": 0,
+        "end": 10
+      },
+      "status": "confirmed",
+      "origin": "prompt"
     },
     {
       "id": "fact_form",
@@ -1330,8 +1485,12 @@ MusicPromptResearchAIAdapter
       "field": "design.basic.form",
       "value": "12小節ブルース",
       "sourceText": "12小節ブルース",
-      "sourceSpan": { "start": 11, "end": 19 },
-      "status": "confirmed"
+      "sourceSpan": {
+        "start": 11,
+        "end": 19
+      },
+      "status": "confirmed",
+      "origin": "prompt"
     },
     {
       "id": "fact_unresolved_repeat",
@@ -1339,8 +1498,12 @@ MusicPromptResearchAIAdapter
       "field": "design.timeline.repeatPolicy",
       "value": null,
       "sourceText": "12小節目だけを繰り返すのか、12小節全体を繰り返すのかは未確定。",
-      "sourceSpan": { "start": 74, "end": 107 },
-      "status": "needs_review"
+      "sourceSpan": {
+        "start": 74,
+        "end": 107
+      },
+      "status": "needs_review",
+      "origin": "ai_analysis"
     },
     {
       "id": "fact_unresolved_time_signature",
@@ -1348,7 +1511,8 @@ MusicPromptResearchAIAdapter
       "field": "design.theory.timeSignature",
       "value": null,
       "sourceText": "",
-      "status": "needs_review"
+      "status": "needs_review",
+      "origin": "ai_analysis"
     },
     {
       "id": "fact_unresolved_tonality",
@@ -1356,7 +1520,8 @@ MusicPromptResearchAIAdapter
       "field": "design.theory.tonality",
       "value": null,
       "sourceText": "",
-      "status": "needs_review"
+      "status": "needs_review",
+      "origin": "ai_analysis"
     },
     {
       "id": "fact_unresolved_chords",
@@ -1364,7 +1529,8 @@ MusicPromptResearchAIAdapter
       "field": "design.theory.harmony.chordProgression",
       "value": null,
       "sourceText": "",
-      "status": "needs_review"
+      "status": "needs_review",
+      "origin": "ai_analysis"
     },
     {
       "id": "fact_unresolved_rhythm",
@@ -1372,7 +1538,8 @@ MusicPromptResearchAIAdapter
       "field": "design.theory.rhythm",
       "value": null,
       "sourceText": "",
-      "status": "needs_review"
+      "status": "needs_review",
+      "origin": "ai_analysis"
     },
     {
       "id": "fact_unresolved_melody_characteristics",
@@ -1380,7 +1547,8 @@ MusicPromptResearchAIAdapter
       "field": "design.theory.melody",
       "value": null,
       "sourceText": "",
-      "status": "needs_review"
+      "status": "needs_review",
+      "origin": "ai_analysis"
     },
     {
       "id": "fact_unresolved_main_melody_instrument",
@@ -1388,7 +1556,8 @@ MusicPromptResearchAIAdapter
       "field": "design.instrumental.mainMelodyInstrumentId",
       "value": null,
       "sourceText": "",
-      "status": "needs_review"
+      "status": "needs_review",
+      "origin": "ai_analysis"
     },
     {
       "id": "fact_suggested_piano_harmony",
@@ -1396,7 +1565,8 @@ MusicPromptResearchAIAdapter
       "field": "design.instruments.instrument_piano.roles.harmony",
       "value": "和声",
       "sourceText": "",
-      "status": "needs_review"
+      "status": "needs_review",
+      "origin": "ai_analysis"
     },
     {
       "id": "fact_suggested_drums_rhythm",
@@ -1404,7 +1574,8 @@ MusicPromptResearchAIAdapter
       "field": "design.instruments.instrument_drums.roles.rhythm",
       "value": "リズム",
       "sourceText": "",
-      "status": "needs_review"
+      "status": "needs_review",
+      "origin": "ai_analysis"
     },
     {
       "id": "fact_suggested_bass",
@@ -1412,7 +1583,8 @@ MusicPromptResearchAIAdapter
       "field": "design.instruments.instrument_bass.roles.bass",
       "value": "ベース",
       "sourceText": "",
-      "status": "needs_review"
+      "status": "needs_review",
+      "origin": "ai_analysis"
     },
     {
       "id": "fact_suggested_trumpet_lead",
@@ -1420,7 +1592,8 @@ MusicPromptResearchAIAdapter
       "field": "design.instruments.instrument_trumpet.roles.lead",
       "value": "主旋律",
       "sourceText": "",
-      "status": "needs_review"
+      "status": "needs_review",
+      "origin": "ai_analysis"
     },
     {
       "id": "fact_piano_exists",
@@ -1428,8 +1601,12 @@ MusicPromptResearchAIAdapter
       "field": "design.instruments.instrument_piano",
       "value": "アップライトピアノ",
       "sourceText": "アップライトピアノ",
-      "sourceSpan": { "start": 27, "end": 36 },
-      "status": "confirmed"
+      "sourceSpan": {
+        "start": 27,
+        "end": 36
+      },
+      "status": "confirmed",
+      "origin": "prompt"
     },
     {
       "id": "fact_drums_exists",
@@ -1437,8 +1614,12 @@ MusicPromptResearchAIAdapter
       "field": "design.instruments.instrument_drums",
       "value": "ブラシドラム",
       "sourceText": "ブラシドラム",
-      "sourceSpan": { "start": 37, "end": 43 },
-      "status": "confirmed"
+      "sourceSpan": {
+        "start": 37,
+        "end": 43
+      },
+      "status": "confirmed",
+      "origin": "prompt"
     },
     {
       "id": "fact_bass_exists",
@@ -1446,8 +1627,12 @@ MusicPromptResearchAIAdapter
       "field": "design.instruments.instrument_bass",
       "value": "ウッドベース",
       "sourceText": "ウッドベース",
-      "sourceSpan": { "start": 44, "end": 50 },
-      "status": "confirmed"
+      "sourceSpan": {
+        "start": 44,
+        "end": 50
+      },
+      "status": "confirmed",
+      "origin": "prompt"
     },
     {
       "id": "fact_trumpet_exists",
@@ -1455,8 +1640,12 @@ MusicPromptResearchAIAdapter
       "field": "design.instruments.instrument_trumpet",
       "value": "ミュートトランペット",
       "sourceText": "ミュートトランペット",
-      "sourceSpan": { "start": 51, "end": 61 },
-      "status": "confirmed"
+      "sourceSpan": {
+        "start": 51,
+        "end": 61
+      },
+      "status": "confirmed",
+      "origin": "prompt"
     },
     {
       "id": "fact_unresolved_ending_bar",
@@ -1464,7 +1653,8 @@ MusicPromptResearchAIAdapter
       "field": "design.instrumental.ending.lastBar",
       "value": null,
       "sourceText": "",
-      "status": "needs_review"
+      "status": "needs_review",
+      "origin": "ai_analysis"
     },
     {
       "id": "fact_unresolved_beat_unit",
@@ -1472,7 +1662,8 @@ MusicPromptResearchAIAdapter
       "field": "design.theory.tempoBpm.beatUnit",
       "value": null,
       "sourceText": "",
-      "status": "needs_review"
+      "status": "needs_review",
+      "origin": "ai_analysis"
     }
   ],
   "design": {
@@ -1497,8 +1688,14 @@ MusicPromptResearchAIAdapter
         {
           "occurrenceId": "blues-1",
           "sectionDefinitionId": "section_blues",
-          "start": { "bar": 1, "beat": null },
-          "end": { "bar": 12, "beat": null },
+          "start": {
+            "bar": 1,
+            "beat": null
+          },
+          "end": {
+            "bar": 12,
+            "beat": null
+          },
           "repeatOf": null,
           "variation": "original"
         }
@@ -1507,7 +1704,10 @@ MusicPromptResearchAIAdapter
         "value": null,
         "factId": "fact_unresolved_repeat",
         "status": "needs_review",
-        "options": ["bar-12-only", "whole-12-bars"]
+        "options": [
+          "bar-12-only",
+          "whole-12-bars"
+        ]
       }
     },
     "theory": {
@@ -1631,7 +1831,10 @@ MusicPromptResearchAIAdapter
       "factId": "fact_unresolved_repeat",
       "targetPath": "design.timeline.repeatPolicy",
       "question": "12小節目だけを繰り返しますか、12小節全体を繰り返しますか？",
-      "options": ["bar-12-only", "whole-12-bars"],
+      "options": [
+        "bar-12-only",
+        "whole-12-bars"
+      ],
       "answer": null,
       "answeredAt": null,
       "answerSource": null,
@@ -1736,3 +1939,125 @@ MusicPromptResearchAIAdapter
 - `src/app.js` は実行時コードではないため変更対象にしない
 
 本設計書は、上記の実装を行う前提の設計資料である。
+
+
+## 19. データ契約の補足・確定規則
+
+本章は第2版の4分類・原文保持・未承認提案の保護を維持したまま、ユーザー回答、AI候補、生成観察、保存競合の出所と状態を明確にする。
+
+### 19.1 factの出所 `origin`
+
+`category` は情報の性質、`origin` はその情報がどこから生じたかを表す。両者を同じ意味で使用しない。
+
+`origin` の許可値：
+
+- `prompt`：ユーザーが最初に入力したoriginalTextに直接含まれる情報。
+- `ai_analysis`：AIが抽出・解釈・提案・未確定判定として作成した情報。
+- `user_answer`：質問に対してユーザーが後から回答した情報。
+
+`origin` はすべてのfactで必須とする。
+
+| category | origin | 意味・制約 |
+|---|---|---|
+| explicit | prompt | originalTextに直接明記されたユーザー指定。sourceSpan/sourceText必須 |
+| explicit | user_answer | ユーザーが質問に明示回答した指定。answerEvidence必須。originalTextのsourceSpanは禁止 |
+| interpretation | ai_analysis | 原文の意味に基づく解釈。根拠となる原文箇所があればsourceSpanを保持 |
+| suggestion | ai_analysis | AIの追加提案。承認までneeds_review。原文に存在しない提案値をsourceTextとして偽装しない |
+| unresolved | ai_analysis | AIが情報不足・曖昧さを判定した項目。曖昧さの根拠が原文にあればsourceSpanを保持 |
+
+上記以外の組み合わせはValidatorで拒否する。特に、`origin:"user_answer"` のfactを `category:"interpretation"` や `suggestion` として登録しない。ユーザーが回答として明示した内容は `explicit` とし、originで原文指定と区別する。
+
+factの共通フィールドは従来どおり維持する。追加フィールド：
+
+```json
+{
+  "id": "fact_resolved_tempo",
+  "category": "explicit",
+  "origin": "user_answer",
+  "field": "design.theory.tempoBpm.beatUnit",
+  "value": "quarter_note",
+  "sourceText": "",
+  "confidence": "high",
+  "status": "confirmed",
+  "answerEvidence": {
+    "unresolvedId": "question_beat_unit",
+    "answeredAt": "ISO-8601",
+    "answerSource": "user",
+    "answerText": "四分音符を1拍として指定します"
+  }
+}
+```
+
+`answerEvidence.unresolvedId` は `unresolved[].id` を参照する。回答元の質問・回答文・日時を保持し、originalText上のsourceSpanを作らない。回答を反映した後も元のunresolved factと質問レコードを削除・上書きしない。質問側の `resolvedFactId` はこの新しいfactを参照する。
+
+`origin:"prompt"` のfactはsourceSpan/sourceTextを必須とし、sourceSpan検証を行う。sourceSpanが存在しないfactは、原文にない情報をexplicitにしてはならない。AI由来factのsourceSpanは、AIが根拠とした原文箇所を示すものであり、AIが生成した値自体が原文に書かれていることを意味しない。
+
+### 19.2 未確定回答の状態遷移
+
+1. 初期状態では `category:"unresolved"` のfactと質問レコードを作成する。
+2. ユーザー回答を受け取ったら、回答文・回答日時・回答元・質問IDを保存する。
+3. 回答から `category:"explicit", origin:"user_answer", status:"confirmed"` の新しいfactを作成する。
+4. 元のunresolved factは `category:"unresolved", status:"needs_review"` のまま保持する。
+5. 質問レコードにanswer、answeredAt、answerSource、resolvedFactIdを記録し、statusをresolvedにする。
+6. designの該当値を新しいresolved factへ接続する。
+7. impactsに示された依存先を再検証し、revisionを追加する。
+
+回答が曖昧・矛盾・選択肢外の場合はresolvedにせず、追加質問または保留とする。ユーザーが「提案として検討したい」と答えた場合は、明示的な確定回答とみなさず、別途suggestionとして扱う。
+
+### 19.3 AI解析実行・候補・承認の分離
+
+`analysisRuns.status` はAI処理・応答検証の状態を示し、factの承認状態を示さない。
+
+- `succeeded`：応答を受信し、JSON構文・schema・参照・sourceSpan等の自動検証に成功した。
+- `failed`：通信、応答形式、schema、参照、sourceSpan等の検証に失敗した。
+- `timeout`：規定時間内に応答を得られなかった。
+- `cancelled`：ユーザー操作等で処理を中断した。
+
+factごとの `status` は別に管理する。AI解析がsucceededでも、`interpretation` と `suggestion` はユーザー確認まで `needs_review` とする。
+
+AIの検証済み候補は `analysisCandidates` に隔離し、確定済みrecordのfacts/designへ自動マージしない。候補は `recordId` と `analysisRunId` を参照し、候補fact・候補design・検証結果・作成日時を持つ。ユーザーが採用した候補だけを新しいfact IDでrecordへ適用する。却下候補も履歴として残せるようにする。
+
+`analysisRuns.factIds` はrecordへ適用済みのfactだけを参照する。未採用候補のIDはanalysisCandidate側で管理する。
+
+### 19.4 AI生応答
+
+AI Adapterが実行中に受け取るrawResponseは、解析・検証のための一時データである。初期仕様では永続保存しない。analysisRunsにはprovider/model識別子（取得可能な範囲）、template/schema version、input/output hash、状態、日時、適用済みfactIds等のメタデータを保存する。認証情報、APIキー、Authorizationヘッダーは一切保存しない。
+
+デバッグ目的でrawResponse保存を将来追加する場合は、明示的なオプトイン、保存期間、保存先、削除方法、機微情報のマスキングを別途設計する。
+
+### 19.5 生成観察記録
+
+Suno等の生成結果に関する観察は研究レコードのfacts/design/analysisRunsに混在させず、storage envelopeの `generationObservations` に保存する。観察記録は独立した `observationSchemaVersion`、一意な `observationId`、参照先 `recordId`、platform、observedAt、実際に投入したpromptText、画面上で確認できた設定、ユーザーによる結果説明・評価を持つ。
+
+音源ファイルの存在は必須にしない。サービスの非公開内部仕様を推測して記録しない。研究レコード単体の出力には自動混入させず、必要なら観察記録を含む研究パッケージを明示的に出力する。
+
+### 19.6 作曲出力に含める未確定・提案ID
+
+`unresolvedFactIds` と `pendingSuggestionFactIds` は固定配列や画面状態から作らず、作曲出力対象のdesign pathから参照されるfactをたどって導出する。
+
+- 作曲出力に影響する `category:"unresolved", status:"needs_review"` を `unresolvedFactIds` に含める。
+- 作曲出力に影響する `category:"suggestion", status:"needs_review"` を `pendingSuggestionFactIds` に含める。
+- `unresolved.id` は含めず、必ず `fact.id` を格納する。
+- 作詞固有など作曲出力に影響しないfactは含めない。
+- 出力直前に参照先の存在・category・statusを再検証する。
+- 未確定・未承認の値を確定値に置き換えない。
+
+### 19.7 複数タブでの保存競合
+
+localStorageは複数タブ間で原子的なcompare-and-swapを提供しない。初期実装では完全な同時編集保証を謳わず、次の保護を行う。
+
+- 読み込み時の保存version/revisionを保持する。
+- 保存直前に最新保存値を再読込し、読み込み時から変化していれば自動上書きしない。
+- 競合を表示し、最新データの再読込またはユーザーによる内容確認を促す。
+- storageイベントは更新通知として使えるが、排他制御の保証として扱わない。
+- 競合検知・古いタブからの上書き防止をテストする。
+
+複数タブ同時編集を強く保証する必要が生じた場合は、IndexedDB等のトランザクションを利用できる保存方式を検討する。
+
+### 19.8 sourceSpanのUI表示
+
+sourceSpanは保存・検証ともUnicodeコードポイント単位とする。DOMの文字列範囲表示がUTF-16オフセットを要求する場合は、表示専用変換関数で変換し、変換後の値をデータへ書き戻さない。surrogate pairを分割しない。結合文字は書記素クラスタへ再定義せず、コードポイント単位の契約を維持する。
+
+### 19.9 スキーマ変更と互換性
+
+本仕様書は実装前の設計資料であり、現時点でv2レコードは本番保存されていない前提とする。今回追加した `origin`、`answerEvidence`、storage envelope、analysisCandidatesは実装開始前に採用する契約である。将来v2形式を実データとして配布・保存した後に互換性を壊す変更を行う場合は、schemaVersionを更新し、明示的なmigrationとバックアップを用意する。
