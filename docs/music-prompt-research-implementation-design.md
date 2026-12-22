@@ -758,3 +758,107 @@ Markdown fenceを除去する場合も、単純な文字列置換で別の内容
 - 生成観察記録に画像や音源参照を将来追加するか
 
 これらが未確定であっても、データモデル・UI・Validator・Storeの独立設計は先行できる。
+
+
+---
+
+## 16. 仕様整合性監査で確認した追加ルール・未決事項
+
+元仕様書 `docs/music-prompt-research-design.md` 第2版と本書を照合した結果、実装前に曖昧さを残してはいけない点を記録する。以下はアプリ実装を開始する前にデータ契約へ反映する。
+
+### 16.1 ユーザー回答から作るresolved factの出所
+
+元仕様書では、未確定項目への回答時に `resolvedFactId` で「新しい確定根拠」を参照する。一方、factsの4分類は原文に対する `explicit` / `interpretation` / `suggestion` / `unresolved` として定義され、sourceSpanもoriginalText上の位置を指す。
+
+そのため、ユーザーが質問に回答して得た値を、原文に書かれていた `explicit` と同じ意味で扱うと、原文証拠とユーザー回答の出所が混同される。
+
+**実装前の推奨契約：**
+
+- 4分類は増やさず維持する。
+- factに出所を示す独立フィールド（例：`origin: "prompt" | "user_answer" | "ai_analysis"`）を追加する。
+- `origin:"prompt"` のfactは、原文に対応するsourceSpan/sourceTextを必須とする。
+- `origin:"user_answer"` のfactは、回答元の `unresolved.id` を参照する回答証跡を必須とし、originalText上のsourceSpanを捏造しない。
+- ユーザー回答で確定したfactは、ユーザーが明示的に回答した内容として扱い、承認主体・日時・回答原文を保持する。
+- `unresolved` カテゴリの元factと質問レコードは履歴として残し、resolvedFactIdで新しいfactへ接続する。
+
+この追加フィールドは現行の `music-prompt-research-v2` の例に存在しないため、スキーマ互換性を確認してから確定する。実装開始前に元仕様書の改訂版へ反映すること。元仕様書を改訂せず、実装側だけで独自解釈しない。
+
+### 16.2 生成観察記録の保存場所
+
+本書9章で追加した `generationObservations` は、元仕様書の研究レコードv2に定義されたトップレベルフィールドではない。したがって、現行v2レコードへ無断で追加してはならない。
+
+**推奨：** 生成観察記録は研究レコード本体から分離し、保存エンベロープ側に独立コレクションとして持つ。
+
+```json
+{
+  "storageVersion": 1,
+  "updatedAt": "ISO-8601",
+  "records": [],
+  "generationObservations": []
+}
+```
+
+各観察記録は `recordId` で研究レコードを参照し、独立した `observationSchemaVersion` を持つ。Validatorは参照先recordの存在を確認する。研究レコード単体のJSON出力では、観察記録を混ぜず、必要な場合は「研究レコード＋観察記録」の明示的な研究パッケージ出力を用意する。
+
+### 16.3 解析成功とユーザー承認を分離
+
+`analysisRuns.status:"succeeded"` は、プロバイダー応答の取得と構文・スキーマ検証が成功したことを示す。候補内の全factがユーザー承認済みであることを意味しない。
+
+- analysisRunの実行結果とfactごとのreview statusを独立させる。
+- 解析が成功しても、`interpretation` / `suggestion` は `needs_review` のままにする。
+- 検証エラーがある応答は成功として扱わず、失敗理由と隔離された診断情報を記録する。
+- 候補をレビュー中のまま離れても、再表示できるよう候補の保存要否と保存先を明示する。候補保存を採用する場合は、確定済みfacts/designと混在しない領域に置く。
+
+### 16.4 AI生応答の保存とプライバシー
+
+AI Adapterの戻り値に `rawResponse` を含めることと、rawResponseを永続保存することは別である。
+
+- 初期設定ではrawResponseを永続保存しない。
+- デバッグ目的で保存する場合は、ユーザーが明示的に有効化できるようにし、保存先・保存期間・削除方法を表示する。
+- APIキー、認証ヘッダー、個人情報等をログへ含めない。
+- 通常のanalysisRunsには、モデル・テンプレート版・入出力ハッシュ・実行状態・factIds等の必要なメタデータを優先して保存する。
+
+### 16.5 複数タブ・古い状態からの上書き防止
+
+localStorageは同一オリジンの複数タブから同時に更新できる。単純な読み込み→変更→setItemでは、古いタブが新しい内容を上書きする可能性がある。
+
+- 保存直前に現在の保存値と読み込み時のrevision/versionを照合する。
+- 読み込み後に別タブで更新されていた場合は自動上書きせず、競合として通知する。
+- 競合時は最新データの再読込とユーザー判断を促す。
+- 可能ならstorageイベントで他タブの更新を検知する。ただしイベント検知だけを整合性保証にしない。
+- 競合検知・復旧の単体テストを用意する。
+
+localStorage自体に原子的なcompare-and-swapはないため、この方式は完全な同時書き込み制御ではない。複数タブ同時編集が実運用要件になる場合は、IndexedDB等のトランザクション可能な保存方式を検討する。
+
+### 16.6 作曲出力のID集合は機械的に導出する
+
+`unresolvedFactIds` と `pendingSuggestionFactIds` は画面側で手入力・固定配列管理しない。
+
+- 作曲出力に含まれる設計パスとその根拠参照から対象factを収集する。
+- `category:"unresolved"` かつ `status:"needs_review"` の根拠を `unresolvedFactIds` に含める。
+- `category:"suggestion"` かつ `status:"needs_review"` の根拠を `pendingSuggestionFactIds` に含める。
+- 作曲出力に影響しない歌詞固有の未確定factは含めない。
+- 重複を除去し、参照先の存在・category・statusをValidatorで再確認する。
+- 出力例の配列をそのまま本番ロジックへコピーしない。
+
+### 16.7 sourceSpanのUI表示
+
+sourceSpanはUnicodeコードポイント単位のまま保存・検証する。ブラウザ上の文字列範囲表示がUTF-16オフセットを必要とする場合は、表示直前に変換する専用関数を用意する。
+
+- 保存値をUTF-16へ変換して書き戻さない。
+- surrogate pairを途中で分割しない。
+- 結合文字はコードポイント単位の仕様を維持する（見た目の書記素クラスタ単位へ勝手に変更しない）。
+- 検証とUI表示の双方で、絵文字・結合文字のテストを行う。
+
+### 16.8 実装着手前のデータ契約ゲート
+
+次の項目は元仕様書の改訂または明示的な決定が必要であり、未解決のままAI解析やエンジン出力を実装しない。
+
+1. user_answer由来factのoriginと4分類の関係。
+2. generationObservationsをstorage envelope側に分離する契約。
+3. analysisRun成功とfact承認状態の分離。
+4. AI候補・rawResponseの永続保存方針。
+5. 作曲出力のunresolved/suggestion ID集合の導出規則。
+6. 複数タブ競合時の保存方針。
+
+このゲートはアプリ本体の変更許可ではない。まず元仕様書と本実装設計書のデータ契約を揃え、その後にPhase 0のローカル現状確認へ進む。
