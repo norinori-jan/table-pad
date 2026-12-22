@@ -862,3 +862,68 @@ sourceSpanはUnicodeコードポイント単位のまま保存・検証する。
 6. 複数タブ競合時の保存方針。
 
 このゲートはアプリ本体の変更許可ではない。まず元仕様書と本実装設計書のデータ契約を揃え、その後にPhase 0のローカル現状確認へ進む。
+
+
+## 17. 元仕様書第3版相当の契約反映（実装設計の整合更新）
+
+元仕様書に第19章「データ契約の補足・確定規則」が追加されたため、本書の実装方針は次のように確定する。旧章の記述と本章が異なる場合は、元仕様書第19章および本章の新しい規則を優先する。
+
+### 17.1 fact.originとanswerEvidence
+
+- すべてのfactに `origin` を必須とする。
+- 許可値は `prompt` / `ai_analysis` / `user_answer`。
+- `category` と `origin` の組み合わせは元仕様書19.1の表に従い、Validatorで検証する。
+- ユーザー回答から作る確定factは `category:"explicit", origin:"user_answer"` とし、`answerEvidence` に質問ID・回答文・回答日時・回答元を保持する。
+- ユーザー回答由来factにoriginalText上のsourceSpanを付与しない。
+- 元のunresolved factと質問を残し、resolvedFactIdで回答由来factへ接続する。
+
+### 17.2 storage envelope
+
+保存キー `tp_music_prompt_research_v1` の値は、次のstorage envelopeとする。
+
+```json
+{
+  "storageVersion": 1,
+  "updatedAt": "ISO-8601",
+  "records": [],
+  "generationObservations": [],
+  "analysisCandidates": []
+}
+```
+
+研究レコード本体は `schemaVersion:"music-prompt-research-v2"` を維持する。storageVersionとrecord schemaVersionを混同しない。生成観察と未採用AI候補はrecord本体へ混ぜない。
+
+### 17.3 analysisCandidatesとanalysisRuns
+
+- AI応答は自動的にrecordのfacts/designへ適用しない。
+- 自動検証に成功した候補をstorage envelopeの `analysisCandidates` に隔離する。
+- `analysisRuns.status` は解析・自動検証の結果、fact.statusはレビュー・承認状態を示す。
+- `analysisRuns.factIds` はrecordへ適用済みのfactのみを参照する。
+- rawResponseは初期設定では永続保存しない。
+
+### 17.4 生成観察
+
+Suno等の生成観察はstorage envelopeの `generationObservations` に保存し、独立したobservationSchemaVersionとrecordIdを持つ。研究レコード単体出力には含めず、研究パッケージ出力を別途用意する。
+
+### 17.5 作曲出力のID集合
+
+`unresolvedFactIds` と `pendingSuggestionFactIds` は、作曲出力対象のdesign pathから根拠factをたどって導出する。UIの固定配列や未確定キューのIDを使わず、fact.idを出力する。出力直前にcategory/statusと参照整合性を再検証する。
+
+### 17.6 保存競合
+
+localStorageの複数タブ同時編集に完全な排他保証はない。読み込み時のrevision/versionと保存直前の最新値を比較し、差異があれば自動上書きを止めて競合を表示する。storageイベントは通知に限り、排他保証とみなさない。
+
+### 17.7 実装ゲートの更新
+
+元仕様書19.9の契約を採用した後、実装開始前に以下を再確認する。
+
+1. A・Bの全factにoriginが存在し、categoryとの組み合わせが許可される。
+2. prompt由来factのsourceSpan/sourceTextが原文と一致する。
+3. user_answer由来factがanswerEvidenceを持ち、originalText上のsourceSpanを持たない。
+4. storage envelopeと研究レコード単体JSONの入出力が区別される。
+5. analysisCandidatesが確定recordから隔離される。
+6. 生成観察のrecordId参照が検証される。
+7. 作曲出力の未確定・未承認ID集合がdesign参照から導出される。
+8. 複数タブ競合で古い値を自動上書きしない。
+
+この更新も実装開始許可ではない。ローカルの未コミット変更確認とPhase 0は別途実施する。
