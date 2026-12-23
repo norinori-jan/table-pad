@@ -945,7 +945,7 @@ MusicPromptResearchAIAdapter
     {
       "id": "fact_ship_creak",
       "category": "explicit",
-      "field": "design.environmentSounds",
+      "field": "design.soundSources.sound_ship_creak",
       "value": "船の軋み",
       "sourceText": "船の軋み",
       "sourceSpan": {
@@ -958,7 +958,7 @@ MusicPromptResearchAIAdapter
     {
       "id": "fact_bell",
       "category": "explicit",
-      "field": "design.environmentSounds",
+      "field": "design.soundSources.sound_bell",
       "value": "鐘",
       "sourceText": "鐘",
       "sourceSpan": {
@@ -983,16 +983,16 @@ MusicPromptResearchAIAdapter
     },
     {
       "id": "fact_genre",
-      "category": "interpretation",
+      "category": "explicit",
       "field": "design.basic.genre",
-      "value": "日本の静かな船歌",
-      "sourceText": "日本語の静かな明治時代風の船歌",
+      "value": "船歌",
+      "sourceText": "船歌",
       "sourceSpan": {
-        "start": 10,
+        "start": 23,
         "end": 25
       },
-      "status": "needs_review",
-      "origin": "ai_analysis"
+      "status": "confirmed",
+      "origin": "prompt"
     },
     {
       "id": "fact_language",
@@ -1060,8 +1060,8 @@ MusicPromptResearchAIAdapter
       "origin": "prompt"
     },
     {
-      "id": "fact_minor",
-      "category": "interpretation",
+      "id": "fact_mode",
+      "category": "explicit",
       "field": "design.theory.tonality.mode",
       "value": "minor",
       "sourceText": "短調",
@@ -1069,14 +1069,14 @@ MusicPromptResearchAIAdapter
         "start": 39,
         "end": 41
       },
-      "status": "needs_review",
-      "origin": "ai_analysis"
+      "status": "confirmed",
+      "origin": "prompt"
     },
     {
       "id": "fact_vocal",
       "category": "explicit",
       "field": "design.lyrics.vocal",
-      "value": "男性リードと男性ユニゾン",
+      "value": "男性リードと男性ユニゾン合唱",
       "sourceText": "男性リードと男性ユニゾン合唱",
       "sourceSpan": {
         "start": 42,
@@ -1086,44 +1086,17 @@ MusicPromptResearchAIAdapter
       "origin": "prompt"
     },
     {
-      "id": "fact_suggested_emotion_change",
-      "category": "suggestion",
-      "field": "design.emotionArc",
+      "id": "fact_emotional_intent",
+      "category": "explicit",
+      "field": "design.basic.emotionalIntent",
       "value": "静かな感情の変化",
-      "sourceText": "物語性と静かな感情の変化",
+      "sourceText": "静かな感情の変化",
       "sourceSpan": {
-        "start": 79,
+        "start": 83,
         "end": 91
       },
-      "status": "needs_review",
-      "origin": "ai_analysis"
-    },
-    {
-      "id": "fact_suggested_accordion_lead",
-      "category": "suggestion",
-      "field": "design.instruments.instrument_accordion.roles.lead",
-      "value": "主旋律",
-      "sourceText": "",
-      "status": "needs_review",
-      "origin": "ai_analysis"
-    },
-    {
-      "id": "fact_suggested_fiddle_bass",
-      "category": "suggestion",
-      "field": "design.instruments.instrument_fiddle.roles.bass",
-      "value": "ベース",
-      "sourceText": "",
-      "status": "needs_review",
-      "origin": "ai_analysis"
-    },
-    {
-      "id": "fact_unresolved_tonic",
-      "category": "unresolved",
-      "field": "design.theory.tonality.tonic",
-      "value": null,
-      "sourceText": "",
-      "status": "needs_review",
-      "origin": "ai_analysis"
+      "status": "confirmed",
+      "origin": "prompt"
     },
     {
       "id": "fact_accordion_exists",
@@ -1152,34 +1125,86 @@ MusicPromptResearchAIAdapter
       "origin": "prompt"
     },
     {
-      "id": "fact_unresolved_bell_type",
-      "category": "unresolved",
-      "field": "design.environmentSounds.sound_bell.type",
-      "value": null,
-      "sourceText": "鐘",
+      "id": "fact_fiddle_register",
+      "category": "explicit",
+      "field": "design.instruments.instrument_fiddle.attributes.register",
+      "value": "low",
+      "sourceText": "低音",
       "sourceSpan": {
-        "start": 77,
-        "end": 78
+        "start": 65,
+        "end": 67
       },
-      "status": "needs_review",
-      "origin": "ai_analysis"
+      "status": "confirmed",
+      "origin": "prompt"
     },
     {
-      "id": "fact_unresolved_beat_unit",
-      "category": "unresolved",
-      "field": "design.theory.tempoBpm.beatUnit",
-      "value": null,
-      "sourceText": "",
-      "status": "needs_review",
-      "origin": "ai_analysis"
+      "id": "fact_character_quiet",
+      "category": "explicit",
+      "field": "design.basic.character",
+      "value": "静かな",
+      "sourceText": "静かな",
+      "sourceSpan": {
+        "start": 14,
+        "end": 17
+      },
+      "status": "confirmed",
+      "origin": "prompt"
+    },
+    {
+      "id": "fact_era_influence",
+      "category": "explicit",
+      "field": "design.basic.styleInfluences",
+      "value": "明治時代風",
+      "sourceText": "明治時代風",
+      "sourceSpan": {
+        "start": 17,
+        "end": 22
+      },
+      "status": "confirmed",
+      "origin": "prompt"
+    },
+    {
+      "id": "fact_narrative_intent",
+      "category": "explicit",
+      "field": "design.basic.narrativeIntent",
+      "value": "物語性",
+      "sourceText": "物語性",
+      "sourceSpan": {
+        "start": 79,
+        "end": 82
+      },
+      "status": "confirmed",
+      "origin": "prompt"
     }
   ],
   "design": {
     "basic": {
       "genre": {
-        "value": "日本の静かな船歌",
+        "value": "船歌",
         "factId": "fact_genre",
-        "status": "needs_review"
+        "status": "confirmed"
+      },
+      "styleInfluences": [
+        {
+          "value": "明治時代風",
+          "factId": "fact_era_influence",
+          "status": "confirmed"
+        }
+      ],
+      "character": {
+        "value": "静かな",
+        "factId": "fact_character_quiet",
+        "status": "confirmed"
+      },
+      "narrativeIntent": {
+        "value": true,
+        "factId": "fact_narrative_intent",
+        "status": "confirmed"
+      },
+      "emotionalIntent": {
+        "value": "静かな感情の変化",
+        "factId": "fact_emotional_intent",
+        "status": "confirmed"
       }
     },
     "timeline": {
@@ -1271,11 +1296,12 @@ MusicPromptResearchAIAdapter
     "theory": {
       "tempoBpm": {
         "value": 68,
-        "beatUnit": null,
+        "beatUnit": {
+          "value": null,
+          "state": "unspecified"
+        },
         "factId": "fact_tempo",
-        "status": "confirmed",
-        "beatUnitFactId": "fact_unresolved_beat_unit",
-        "beatUnitStatus": "needs_review"
+        "status": "confirmed"
       },
       "timeSignature": {
         "value": "6/8",
@@ -1283,10 +1309,15 @@ MusicPromptResearchAIAdapter
         "status": "confirmed"
       },
       "tonality": {
-        "tonic": null,
-        "mode": "minor",
-        "factId": "fact_minor",
-        "status": "needs_review"
+        "tonic": {
+          "value": null,
+          "state": "unspecified"
+        },
+        "mode": {
+          "value": "minor",
+          "factId": "fact_mode",
+          "status": "confirmed"
+        }
       }
     },
     "instruments": [
@@ -1294,43 +1325,43 @@ MusicPromptResearchAIAdapter
         "id": "instrument_accordion",
         "name": "アコーディオン",
         "existenceFactId": "fact_accordion_exists",
-        "roles": [
-          {
-            "role": "lead",
-            "factId": "fact_suggested_accordion_lead",
-            "status": "needs_review"
-          }
-        ],
+        "attributes": {},
+        "roles": [],
         "relationships": []
       },
       {
         "id": "instrument_fiddle",
         "name": "低音フィドル",
         "existenceFactId": "fact_fiddle_exists",
-        "roles": [
-          {
-            "role": "bass",
-            "factId": "fact_suggested_fiddle_bass",
-            "status": "needs_review"
+        "attributes": {
+          "register": {
+            "value": "low",
+            "factId": "fact_fiddle_register",
+            "status": "confirmed"
           }
-        ],
+        },
+        "roles": [],
         "relationships": []
       }
     ],
-    "environmentSounds": [
+    "soundSources": [
       {
         "id": "sound_ship_creak",
         "name": "船の軋み",
-        "type": "environment",
-        "factId": "fact_ship_creak",
-        "status": "confirmed"
+        "sourceKind": {
+          "value": null,
+          "state": "unspecified"
+        },
+        "factId": "fact_ship_creak"
       },
       {
         "id": "sound_bell",
         "name": "鐘",
-        "type": null,
-        "factId": "fact_unresolved_bell_type",
-        "status": "needs_review"
+        "sourceKind": {
+          "value": null,
+          "state": "unspecified"
+        },
+        "factId": "fact_bell"
       }
     ],
     "recordingTextures": [],
@@ -1343,63 +1374,15 @@ MusicPromptResearchAIAdapter
       "storyTimeline": [],
       "phrases": [],
       "vocal": {
-        "lead": "男性リード",
-        "chorus": "男性ユニゾン",
+        "value": "男性リードと男性ユニゾン合唱",
         "factId": "fact_vocal",
         "status": "confirmed"
       }
     },
     "instrumental": null,
-    "emotionArc": [
-      {
-        "sectionOccurrenceId": "verse-1",
-        "emotion": null,
-        "factId": "fact_suggested_emotion_change",
-        "status": "needs_review"
-      },
-      {
-        "sectionOccurrenceId": "chorus-1",
-        "emotion": null,
-        "factId": "fact_suggested_emotion_change",
-        "status": "needs_review"
-      }
-    ]
+    "emotionArc": []
   },
-  "unresolved": [
-    {
-      "id": "question_tonic",
-      "factId": "fact_unresolved_tonic",
-      "targetPath": "design.theory.tonality.tonic",
-      "question": "主音を指定しますか？",
-      "options": [],
-      "answer": null,
-      "status": "needs_review"
-    },
-    {
-      "id": "question_bell_type",
-      "factId": "fact_unresolved_bell_type",
-      "targetPath": "design.environmentSounds.sound_bell.type",
-      "question": "鐘は環境音ですか、効果音ですか？",
-      "options": [
-        "environment",
-        "effect"
-      ],
-      "answer": null,
-      "status": "needs_review"
-    },
-    {
-      "id": "question_beat_unit",
-      "factId": "fact_unresolved_beat_unit",
-      "targetPath": "design.theory.tempoBpm.beatUnit",
-      "question": "BPMは四分音符基準ですか、付点四分音符基準ですか？",
-      "options": [
-        "quarter_note",
-        "dotted_quarter_note"
-      ],
-      "answer": null,
-      "status": "needs_review"
-    }
-  ],
+  "unresolved": [],
   "analysisRuns": [],
   "revisions": []
 }
@@ -1454,10 +1437,10 @@ MusicPromptResearchAIAdapter
       "origin": "prompt"
     },
     {
-      "id": "fact_ending",
+      "id": "fact_ending_final_note",
       "category": "explicit",
-      "field": "design.instrumental.ending.resolve",
-      "value": false,
+      "field": "design.instrumental.ending.finalNoteResolution",
+      "value": "avoid_resolution",
       "sourceText": "最後の音を解決させない",
       "sourceSpan": {
         "start": 62,
@@ -1503,97 +1486,7 @@ MusicPromptResearchAIAdapter
         "end": 107
       },
       "status": "needs_review",
-      "origin": "ai_analysis"
-    },
-    {
-      "id": "fact_unresolved_time_signature",
-      "category": "unresolved",
-      "field": "design.theory.timeSignature",
-      "value": null,
-      "sourceText": "",
-      "status": "needs_review",
-      "origin": "ai_analysis"
-    },
-    {
-      "id": "fact_unresolved_tonality",
-      "category": "unresolved",
-      "field": "design.theory.tonality",
-      "value": null,
-      "sourceText": "",
-      "status": "needs_review",
-      "origin": "ai_analysis"
-    },
-    {
-      "id": "fact_unresolved_chords",
-      "category": "unresolved",
-      "field": "design.theory.harmony.chordProgression",
-      "value": null,
-      "sourceText": "",
-      "status": "needs_review",
-      "origin": "ai_analysis"
-    },
-    {
-      "id": "fact_unresolved_rhythm",
-      "category": "unresolved",
-      "field": "design.theory.rhythm",
-      "value": null,
-      "sourceText": "",
-      "status": "needs_review",
-      "origin": "ai_analysis"
-    },
-    {
-      "id": "fact_unresolved_melody_characteristics",
-      "category": "unresolved",
-      "field": "design.theory.melody",
-      "value": null,
-      "sourceText": "",
-      "status": "needs_review",
-      "origin": "ai_analysis"
-    },
-    {
-      "id": "fact_unresolved_main_melody_instrument",
-      "category": "unresolved",
-      "field": "design.instrumental.mainMelodyInstrumentId",
-      "value": null,
-      "sourceText": "",
-      "status": "needs_review",
-      "origin": "ai_analysis"
-    },
-    {
-      "id": "fact_suggested_piano_harmony",
-      "category": "suggestion",
-      "field": "design.instruments.instrument_piano.roles.harmony",
-      "value": "和声",
-      "sourceText": "",
-      "status": "needs_review",
-      "origin": "ai_analysis"
-    },
-    {
-      "id": "fact_suggested_drums_rhythm",
-      "category": "suggestion",
-      "field": "design.instruments.instrument_drums.roles.rhythm",
-      "value": "リズム",
-      "sourceText": "",
-      "status": "needs_review",
-      "origin": "ai_analysis"
-    },
-    {
-      "id": "fact_suggested_bass",
-      "category": "suggestion",
-      "field": "design.instruments.instrument_bass.roles.bass",
-      "value": "ベース",
-      "sourceText": "",
-      "status": "needs_review",
-      "origin": "ai_analysis"
-    },
-    {
-      "id": "fact_suggested_trumpet_lead",
-      "category": "suggestion",
-      "field": "design.instruments.instrument_trumpet.roles.lead",
-      "value": "主旋律",
-      "sourceText": "",
-      "status": "needs_review",
-      "origin": "ai_analysis"
+      "origin": "prompt"
     },
     {
       "id": "fact_piano_exists",
@@ -1646,24 +1539,6 @@ MusicPromptResearchAIAdapter
       },
       "status": "confirmed",
       "origin": "prompt"
-    },
-    {
-      "id": "fact_unresolved_ending_bar",
-      "category": "unresolved",
-      "field": "design.instrumental.ending.lastBar",
-      "value": null,
-      "sourceText": "",
-      "status": "needs_review",
-      "origin": "ai_analysis"
-    },
-    {
-      "id": "fact_unresolved_beat_unit",
-      "category": "unresolved",
-      "field": "design.theory.tempoBpm.beatUnit",
-      "value": null,
-      "sourceText": "",
-      "status": "needs_review",
-      "origin": "ai_analysis"
     }
   ],
   "design": {
@@ -1713,41 +1588,56 @@ MusicPromptResearchAIAdapter
     "theory": {
       "tempoBpm": {
         "value": 58,
-        "beatUnit": null,
+        "beatUnit": {
+          "value": null,
+          "state": "unspecified"
+        },
         "factId": "fact_tempo",
-        "status": "confirmed",
-        "beatUnitFactId": "fact_unresolved_beat_unit",
-        "beatUnitStatus": "needs_review"
+        "status": "confirmed"
       },
       "timeSignature": {
         "value": null,
-        "factId": "fact_unresolved_time_signature",
-        "status": "needs_review"
+        "state": "unspecified"
       },
       "tonality": {
-        "tonic": null,
-        "mode": null,
-        "factId": "fact_unresolved_tonality",
-        "status": "needs_review"
+        "tonic": {
+          "value": null,
+          "state": "unspecified"
+        },
+        "mode": {
+          "value": null,
+          "state": "unspecified"
+        }
       },
       "harmony": {
         "chordProgression": {
           "value": [],
-          "factId": "fact_unresolved_chords",
-          "status": "needs_review"
+          "state": "unspecified"
         }
       },
       "rhythm": {
-        "groove": null,
-        "swing": null,
-        "factId": "fact_unresolved_rhythm",
-        "status": "needs_review"
+        "groove": {
+          "value": null,
+          "state": "unspecified"
+        },
+        "swing": {
+          "value": null,
+          "state": "unspecified"
+        }
       },
       "melody": {
-        "motif": null,
-        "range": null,
-        "factId": "fact_unresolved_melody_characteristics",
-        "status": "needs_review"
+        "motif": {
+          "value": null,
+          "state": "unspecified"
+        },
+        "range": {
+          "value": null,
+          "state": "unspecified"
+        },
+        "contour": {
+          "value": null,
+          "state": "unspecified"
+        }
       }
     },
     "instruments": [
@@ -1755,72 +1645,56 @@ MusicPromptResearchAIAdapter
         "id": "instrument_piano",
         "name": "アップライトピアノ",
         "existenceFactId": "fact_piano_exists",
-        "roles": [
-          {
-            "role": "harmony",
-            "factId": "fact_suggested_piano_harmony",
-            "status": "needs_review"
-          }
-        ],
+        "attributes": {},
+        "roles": [],
         "relationships": []
       },
       {
         "id": "instrument_drums",
         "name": "ブラシドラム",
         "existenceFactId": "fact_drums_exists",
-        "roles": [
-          {
-            "role": "rhythm",
-            "factId": "fact_suggested_drums_rhythm",
-            "status": "needs_review"
-          }
-        ],
+        "attributes": {},
+        "roles": [],
         "relationships": []
       },
       {
         "id": "instrument_bass",
         "name": "ウッドベース",
         "existenceFactId": "fact_bass_exists",
-        "roles": [
-          {
-            "role": "bass",
-            "factId": "fact_suggested_bass",
-            "status": "needs_review"
-          }
-        ],
+        "attributes": {},
+        "roles": [],
         "relationships": []
       },
       {
         "id": "instrument_trumpet",
         "name": "ミュートトランペット",
         "existenceFactId": "fact_trumpet_exists",
-        "roles": [
-          {
-            "role": "lead",
-            "factId": "fact_suggested_trumpet_lead",
-            "status": "needs_review"
-          }
-        ],
+        "attributes": {},
+        "roles": [],
         "relationships": []
       }
     ],
-    "environmentSounds": [],
+    "soundSources": [],
     "recordingTextures": [],
     "lyrics": null,
     "instrumental": {
-      "mainMelodyInstrumentId": null,
-      "mainMelodyFactId": "fact_unresolved_main_melody_instrument",
-      "mainMelodyStatus": "needs_review",
-      "motif": null,
+      "mainMelodyInstrumentId": {
+        "value": null,
+        "state": "unspecified"
+      },
+      "motif": {
+        "value": null,
+        "state": "unspecified"
+      },
       "development": [],
       "solos": [],
       "ending": {
-        "resolve": false,
-        "lastBar": null,
-        "factId": "fact_ending",
-        "status": "confirmed",
-        "lastBarFactId": "fact_unresolved_ending_bar",
-        "lastBarStatus": "needs_review"
+        "finalNoteResolution": {
+          "value": "avoid_resolution",
+          "scope": "final_note_only",
+          "factId": "fact_ending_final_note",
+          "status": "confirmed"
+        }
       }
     },
     "emotionArc": []
@@ -1845,69 +1719,6 @@ MusicPromptResearchAIAdapter
           "effect": "反復対象に応じて出現順を生成"
         }
       ],
-      "status": "needs_review"
-    },
-    {
-      "id": "question_time_signature",
-      "factId": "fact_unresolved_time_signature",
-      "targetPath": "design.theory.timeSignature",
-      "question": "拍子を指定しますか？",
-      "options": [],
-      "answer": null,
-      "status": "needs_review"
-    },
-    {
-      "id": "question_tonality",
-      "factId": "fact_unresolved_tonality",
-      "targetPath": "design.theory.tonality",
-      "question": "調性を指定しますか？",
-      "options": [],
-      "answer": null,
-      "status": "needs_review"
-    },
-    {
-      "id": "question_chords",
-      "factId": "fact_unresolved_chords",
-      "targetPath": "design.theory.harmony.chordProgression",
-      "question": "コード進行を指定しますか？",
-      "options": [],
-      "answer": null,
-      "status": "needs_review"
-    },
-    {
-      "id": "question_melody_characteristics",
-      "factId": "fact_unresolved_melody_characteristics",
-      "targetPath": "design.theory.melody",
-      "question": "メロディのモチーフ・音域・動きを指定しますか？",
-      "options": [],
-      "answer": null,
-      "status": "needs_review"
-    },
-    {
-      "id": "question_main_melody_instrument",
-      "factId": "fact_unresolved_main_melody_instrument",
-      "targetPath": "design.instrumental.mainMelodyInstrumentId",
-      "question": "主旋律を担当する楽器を指定しますか？",
-      "options": [],
-      "answer": null,
-      "status": "needs_review"
-    },
-    {
-      "id": "question_ending_bar",
-      "factId": "fact_unresolved_ending_bar",
-      "targetPath": "design.instrumental.ending.lastBar",
-      "question": "最後の音がある小節を指定しますか？",
-      "options": [],
-      "answer": null,
-      "status": "needs_review"
-    },
-    {
-      "id": "question_beat_unit",
-      "factId": "fact_unresolved_beat_unit",
-      "targetPath": "design.theory.tempoBpm.beatUnit",
-      "question": "BPMは何を1拍としているかを指定しますか？",
-      "options": [],
-      "answer": null,
       "status": "needs_review"
     }
   ],
@@ -2061,3 +1872,58 @@ sourceSpanは保存・検証ともUnicodeコードポイント単位とする。
 ### 19.9 スキーマ変更と互換性
 
 本仕様書は実装前の設計資料であり、現時点でv2レコードは本番保存されていない前提とする。今回追加した `origin`、`answerEvidence`、storage envelope、analysisCandidatesは実装開始前に採用する契約である。将来v2形式を実データとして配布・保存した後に互換性を壊す変更を行う場合は、schemaVersionを更新し、明示的なmigrationとバックアップを用意する。
+
+
+## 20. 音楽意味論の監査規則とサンプル補正
+
+第16章・第17章のJSON例は、AI解析前の「原文から確認できる情報を正規化した研究レコード」として改訂した。AIが作る解釈・提案・未確定候補を、解析実行履歴なしに正規レコードへ先行適用しない。
+
+### 20.1 未指定と未確定を区別する
+
+- **未指定（unspecified）**：原文に値がなく、矛盾や曖昧さも明示されていない。質問やunresolved factを自動生成しない。設計値の状態として `state:"unspecified"` を使う。
+- **未確定（unresolved）**：原文に複数候補・判断保留・明示的な未確定がある、またはAI解析が具体的な曖昧さを検出した。4分類の `unresolved` factと質問キューを作る。
+- `unresolved` のoriginは通常 `ai_analysis` だが、原文自体が未確定を明記する場合に限り `origin:"prompt"` を許可する。この場合は原文のsourceSpan/sourceTextを必須とする。
+
+未指定をすべて質問に変換してはならない。作曲に必要な時点で不足が問題になる場合に限り、質問候補として提示する。
+
+### 20.2 AI候補と正規レコードの境界
+
+- AI解析前のサンプルには、原文から直接確認できるfactだけを格納する。
+- AI解析後の `interpretation` / `suggestion` / AI由来 `unresolved` は、`analysisRunId` を持つ候補としてstorage envelopeの `analysisCandidates` に隔離する。
+- 候補を採用する際は、新しいfact IDで正規レコードへ追加し、採用者・採用日時・元candidate ID・analysisRunIdをrevisionまたは採用証跡へ残す。
+- `analysisRuns.factIds` は採用後に正規レコードへ追加されたfactだけを指す。未採用候補のfact IDを入れない。
+- 原文由来factは `origin:"prompt"` とし、AI解析の有無にかかわらず `analysisRunId` を必須にしない。AI由来で正規レコードに適用されたfactは、必ず有効な `analysisRunId` を参照する。
+
+### 20.3 楽器の属性と演奏上の役割
+
+楽器の存在、音域・音色・奏法、演奏上の役割を別の情報として扱う。
+
+- `instrument` は楽器の存在と識別を表す。
+- `attributes.register` は低音域・高音域などの音域を表す。
+- `attributes.timbre` は音色、`attributes.technique` は奏法を表す。
+- `roles[]` は主旋律、伴奏、和声、ベースライン、リズム、対旋律、装飾等の音楽的機能を表す。
+- 「低音フィドル」は低音域の指定であり、ベースライン担当の指定ではない。
+- 楽器名だけから主旋律・和声・リズム等の役割を確定しない。一つの楽器に複数の役割を持たせられ、同じ役割を複数楽器が担ってもよい。
+
+### 20.4 音源・音イベントの分類
+
+`environmentSounds` と `effects` の二択へ早期分類せず、まず `soundSources[]` に音源・音イベントとして登録する。音源の種類（環境音、効果音、楽器的な打音、合図、複合音等）と、音楽上の役割（拍節、アクセント、合図、雰囲気等）は別々に保持する。分類できない場合は `state:"unspecified"` とし、鐘を自動的に環境音へ分類しない。
+
+録音質感（ノイズ、距離、残響、帯域、録音年代感等）は、個別の音イベントや楽器そのものと混同せず独立して保持する。
+
+### 20.5 音楽的な意味の粒度
+
+- ジャンル（例：船歌）、時代・様式の影響（例：明治時代風）、全体の性格（例：静かな）、物語性、感情変化の意図を別フィールドに分ける。
+- 「静かな」を音量が小さいと同一視しない。音量・密度・エネルギーは別の指定がある場合にのみ確定する。
+- 「静かな感情の変化」は全体の表現意図として保持し、どのセクションで何の感情へ変わるかは別途根拠がない限り割り当てない。
+- セクション定義・出現順・各セクションの役割・感情変化の位置を分離する。セクション名だけからVerse/Chorusの典型的な役割を補完しない。
+
+### 20.6 終止・解決の対象範囲
+
+「最後の音を解決させない」は、まず最後の音・旋律上の解決に対する指定として保持する。和声進行の終止、カデンツ、曲全体の終結感まで同じ意味と解釈しない。データでは `finalNoteResolution` と `scope:"final_note_only"` のように対象範囲を明示し、別の指定がない限り `lastBar` を質問しない。
+
+### 20.7 サンプルA・Bの確定範囲
+
+- A：短調、6/8、68 BPM、男性リードと男性ユニゾン合唱、アコーディオン、低音フィドル、船の軋み、鐘、船歌、日本語、明治時代風、静かな性格、物語性、静かな感情変化、セクション名は原文指定として保持する。フィドルの低音域とベースライン役割を混同せず、アコーディオンの主旋律役割も未承認候補として扱う。主音、BPMの拍単位、鐘の音源分類は未指定であり、初期状態で質問にしない。
+- B：12小節ブルース、58 BPM、4楽器、最後の音を解決させない指定、反復対象が未確定であることを保持する。反復対象だけを原文由来のunresolvedとして質問する。拍子、調性、コード、リズム、メロディ、主旋律楽器、最後の音が属する小節、BPMの拍単位は未指定であり、初期状態で質問にしない。
+- どちらの例もAI解析実行前のレコードであり、`analysisRuns:[]` とする。AIによる役割候補等は、解析を実行した後に候補領域へ作成する。
