@@ -927,3 +927,50 @@ localStorageの複数タブ同時編集に完全な排他保証はない。読�
 8. 複数タブ競合で古い値を自動上書きしない。
 
 この更新も実装開始許可ではない。ローカルの未コミット変更確認とPhase 0は別途実施する。
+
+
+## 18. 音楽意味論監査を反映した実装規則
+
+元仕様書第20章を実装上の正規ルールとして採用する。第16・17章の旧記述と矛盾する場合は、元仕様書第20章および本章を優先する。
+
+### 18.1 状態モデル
+
+- `unspecified` は設計フィールドの状態であり、fact categoryではない。原文に値がないだけでunresolved factや質問を生成しない。
+- `unresolved` は具体的な曖昧さ・判断保留がある場合に限る。
+- 原文が未確定を明示した場合は `category:"unresolved", origin:"prompt"` を許可し、sourceSpan/sourceTextを必須とする。AIが判定した場合は `origin:"ai_analysis"` とする。
+- 作曲出力の未確定ID集合には、作曲に影響する実在のunresolved factだけを含める。unspecified状態をfact IDに擬装しない。
+
+### 18.2 AI候補の適用境界
+
+- AI解析前の研究レコード例は原文由来factのみで構成する。
+- AI由来factを正規レコードへ適用する場合は、有効なanalysisRunId、採用証跡、revisionを必須とする。
+- 未採用のinterpretation / suggestion / unresolved候補と候補design patchはstorage envelopeのanalysisCandidatesへ隔離する。
+- candidateのfact IDと採用後の正規fact IDは別IDにする。
+- analysisRuns.factIdsは正規レコードに適用済みのfactのみを参照する。
+- AI解析の成功を候補の承認とみなさない。
+
+### 18.3 楽器・音源・意味の分離
+
+- 楽器の存在、音域、音色、奏法、音楽的役割を独立属性として保持する。
+- 音域からbass roleを推定しない。楽器名からlead等のroleを推定しない。
+- soundSourcesは環境音・効果音・楽器的な音・合図等を早期に固定分類しないための共通コレクションとする。sourceKindとmusicalRoleを分離する。
+- genre、era/style influence、character/mood、narrative intent、emotional intentは別々に保持する。quiet等の性格語をvolumeへ自動変換しない。
+- global emotional intentとsection-specific emotionArcを分離し、根拠のないセクション割当てを禁止する。
+
+### 18.4 終止スコープ
+
+最後の音の旋律的解決、和声的解決、カデンツ、曲全体の終結感を別の概念として保持する。「最後の音を解決させない」だけでは和声的・形式的な終止まで未解決と決めつけず、final-note-onlyの制約として保存する。lastBarは指定または実際に必要な場合だけ質問する。
+
+### 18.5 実装ゲートへの追加検査
+
+1. A/Bの正規レコードfactsにAI未承認候補が混在しない。
+2. AI由来で適用済みのfactはanalysisRunIdと採用証跡を持つ。
+3. prompt由来の明示的な未確定だけがunresolved/promptとして許可される。
+4. unspecifiedフィールドから質問・factを自動生成しない。
+5. 楽器属性とrolesが独立し、低音域をbass roleへ変換しない。
+6. soundSourcesが環境音・効果音の二択に閉じていない。
+7. ジャンル・時代様式・性格・物語性・感情意図を分離する。
+8. 最後の音の解決指定を和声・カデンツ・全体終止へ拡張しない。
+9. セクション名から典型的な役割や感情変化位置を補完しない。
+
+この章も実装許可ではない。実装開始前には引き続きローカルのブランチ・HEAD・status確認とPhase 0の現状調査を行う。
