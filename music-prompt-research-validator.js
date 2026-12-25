@@ -156,6 +156,18 @@
     if (record.originalTextHash && !/^([a-z0-9_-]+):/.test(record.originalTextHash)) warnings.push('originalTextHash: unrecognized hash format');
     return { valid: errors.length === 0, errors, warnings };
   }
+  function validateObservation(observation) {
+    const errors = [];
+    if (!isObject(observation)) return { valid: false, errors: ['observation: must be an object'], warnings: [] };
+    if (observation.observationSchemaVersion !== 'music-prompt-observation-v1') errors.push('observationSchemaVersion: unsupported');
+    if (typeof observation.observationId !== 'string' || !observation.observationId.trim()) errors.push('observationId: required');
+    if (typeof observation.recordId !== 'string' || !observation.recordId.trim()) errors.push('recordId: required');
+    ['service','observedAt'].forEach(key => { if (typeof observation[key] !== 'string' || !observation[key].trim()) errors.push(key + ': required'); });
+    ['generationId','generationUrl','title','lyricsObservation','melodyObservation','chorusObservation','chordsObservation','rhythmObservation','instrumentObservation','listeningEvaluation','notes'].forEach(key => {
+      if (observation[key] != null && typeof observation[key] !== 'string') errors.push(key + ': must be a string');
+    });
+    return { valid: errors.length === 0, errors, warnings: [] };
+  }
   function validateEnvelope(envelope) {
     const errors = [];
     if (!isObject(envelope)) return { valid: false, errors: ['envelope: must be an object'], warnings: [] };
@@ -212,5 +224,5 @@
     });
     return { valid: errors.length === 0, errors, warnings: [] };
   }
-  return { validateRecord, validateEnvelope };
+  return { validateRecord, validateObservation, validateEnvelope };
 });
