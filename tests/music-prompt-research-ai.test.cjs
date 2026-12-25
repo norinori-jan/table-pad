@@ -3,6 +3,24 @@ const test=require('node:test');
 const assert=require('node:assert/strict');
 const AI=require('../music-prompt-research-ai.js');
 
+test('AI adapter refuses insecure remote endpoints before sending credentials',async()=>{
+ const original=global.fetch;let called=false;
+ global.fetch=async()=>{called=true;return {ok:true,status:200,json:async()=>({facts:[]})};};
+ try{
+  await assert.rejects(()=>AI.create({endpoint:'http://worker.example/analyze',getHeaders:()=>({Authorization:'Bearer secret'})}).analyze('prompt'),/AI_ENDPOINT_HTTPS_REQUIRED/);
+  assert.equal(called,false);
+ }finally{global.fetch=original;}
+});
+
+test('AI adapter permits HTTP only for local development endpoints',async()=>{
+ const original=global.fetch;let called=false;
+ global.fetch=async()=>{called=true;return {ok:true,status:200,json:async()=>({facts:[]})};};
+ try{
+  await AI.create({endpoint:'http://localhost:8787/analyze'}).analyze('prompt');
+  assert.equal(called,true);
+ }finally{global.fetch=original;}
+});
+
 test('AI adapter refuses to run without a configured endpoint',async()=>{
  const adapter=AI.create({});
  await assert.rejects(()=>adapter.analyze('prompt'),/AI_ENDPOINT_NOT_CONFIGURED/);
