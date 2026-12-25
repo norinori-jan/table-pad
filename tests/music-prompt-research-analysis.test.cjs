@@ -177,3 +177,13 @@ test('rejecting an AI instrument presence fact updates the design reference stat
  assert.equal(r.design.instruments[0].presenceStatus,'rejected');
  assert.equal(require('../music-prompt-research-validator.js').validateRecord(r).valid,true);
 });
+
+test('candidate cannot attach quoted prompt evidence without a source span',()=>{
+ const r=record();
+ const checked=Analysis.validateCandidate({facts:[{
+  id:'f_unspanned_quote',category:'interpretation',field:'design.basic.genre',
+  value:'folk',sourceText:'A😀B',sourceSpan:null
+ }]},r);
+ assert.equal(checked.valid,false);
+ assert.ok(checked.errors.some(e=>e.includes('sourceText requires sourceSpan')));
+});
