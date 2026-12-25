@@ -109,9 +109,9 @@
         if(!field||!value){alert('項目名と値を入力してください。');return;}
         let span=null;
         if(category==='explicit'){
-          const start=Array.from(r.originalText).join('').indexOf(source);
-          if(!source||start<0){alert('explicitには原文内に存在する根拠箇所が必要です。');return;}
-          const prefix=Array.from(r.originalText).join('').slice(0,start);
+          const utf16Start=r.originalText.indexOf(source);
+          if(!source||utf16Start<0){alert('explicitには原文内に存在する根拠箇所が必要です。');return;}
+          const prefix=r.originalText.slice(0,utf16Start);
           span={start:Array.from(prefix).length,end:Array.from(prefix).length+Array.from(source).length};
         }
         const fact=Model.createFact({category,origin:'user',field,value,sourceText:category==='explicit'?source:'',sourceSpan:span,status:category==='explicit'?'confirmed':'needs_review'});
