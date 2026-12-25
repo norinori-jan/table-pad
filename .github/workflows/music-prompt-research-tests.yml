@@ -22,5 +22,7 @@ jobs:
           node --check music-prompt-research-validator.js
           node --check music-prompt-research-store.js
           node --check music-prompt-research.js
+          node --check music-prompt-research-analysis.js
+          node --check music-prompt-research-ai-ui.js
       - name: Core tests
-        run: node --test tests/music-prompt-research-core.test.cjs
+        run: node --test tests/music-prompt-research-core.test.cjs tests/music-prompt-research-analysis.test.cjs
