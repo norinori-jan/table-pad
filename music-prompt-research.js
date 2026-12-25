@@ -1,0 +1,151 @@
+(function () {
+  'use strict';
+  if (window.__musicPromptResearchUI) return;
+  window.__musicPromptResearchUI = true;
+
+  function start() {
+    if (!window.MusicPromptResearchModel || !window.MusicPromptResearchStore || !window.MusicPromptResearchValidator) return;
+    const Model = window.MusicPromptResearchModel;
+    const Store = window.MusicPromptResearchStore.create();
+    const style = document.createElement('style');
+    style.textContent = `
+      #mpr-launch{margin-left:4px;border:1px solid #4A9EFF;background:#202a3a;color:#eef1f7;border-radius:9px;padding:8px 11px;font:600 13px -apple-system,BlinkMacSystemFont,"Hiragino Sans",sans-serif}
+      #mpr-root{position:fixed;inset:0;z-index:10000;background:#0f1117;color:#eef1f7;display:none;overflow:auto;font:15px -apple-system,BlinkMacSystemFont,"Hiragino Sans",sans-serif}
+      #mpr-root *{box-sizing:border-box}#mpr-root button,#mpr-root input,#mpr-root textarea,#mpr-root select{font:inherit}
+      #mpr-root button{background:#222735;color:#eef1f7;border:1px solid #39445b;border-radius:9px;padding:9px 12px;min-height:40px}
+      #mpr-root button.primary{background:#2769ad;border-color:#4A9EFF}#mpr-root button.danger{color:#ff8888}
+      #mpr-head{position:sticky;top:0;background:#141923;border-bottom:1px solid #323a4d;padding:10px 12px;display:flex;gap:8px;align-items:center;z-index:2}
+      #mpr-head strong{flex:1;font-size:16px}#mpr-body{max-width:1000px;margin:auto;padding:12px}
+      #mpr-nav{display:flex;gap:6px;overflow:auto;padding:4px 0 12px}#mpr-nav button{white-space:nowrap;flex:none}
+      #mpr-nav button[aria-current=true]{background:#4A9EFF;color:#fff}
+      #mpr-root .panel{background:#181b24;border:1px solid #323a4d;border-radius:12px;padding:12px;margin:0 0 12px}
+      #mpr-root label{display:block;color:#b9c2d5;font-size:13px;margin:10px 0 5px}
+      #mpr-root input,#mpr-root textarea,#mpr-root select{width:100%;background:#10141c;color:#eef1f7;border:1px solid #39445b;border-radius:8px;padding:10px}
+      #mpr-root textarea{min-height:150px;resize:vertical;line-height:1.55}
+      #mpr-root .actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:10px}
+      #mpr-root .muted{color:#9aa3b8;font-size:13px}#mpr-root .item{padding:10px 0;border-top:1px solid #323a4d}
+      #mpr-root .item:first-child{border-top:0}#mpr-root .pill{display:inline-block;border:1px solid #52617a;border-radius:20px;padding:2px 8px;font-size:12px;margin-right:5px}
+      #mpr-root pre{white-space:pre-wrap;overflow-wrap:anywhere;color:#cbd5e1;font-size:12px}
+      @media(min-width:700px){#mpr-root .two{display:grid;grid-template-columns:1fr 1fr;gap:12px}}
+    `;
+    document.head.appendChild(style);
+    const launch = document.createElement('button');
+    launch.id = 'mpr-launch'; launch.type = 'button'; launch.textContent = '♫ 音楽研究';
+    const header = document.querySelector('header');
+    (header || document.body).appendChild(launch);
+    const root = document.createElement('section');
+    root.id = 'mpr-root';
+    root.innerHTML = `
+      <div id="mpr-head"><strong>音楽プロンプト研究</strong><span id="mpr-count" class="muted"></span><button id="mpr-close" type="button">戻る</button></div>
+      <div id="mpr-body">
+        <nav id="mpr-nav" aria-label="音楽研究画面">
+          <button data-page="library" aria-current="true">研究ライブラリ</button>
+          <button data-page="analysis" aria-current="false">プロンプト登録</button>
+          <button data-page="review" aria-current="false">根拠レビュー</button>
+          <button data-page="compare" aria-current="false">比較・JSON</button>
+        </nav>
+        <main id="mpr-content"></main>
+      </div>`;
+    document.body.appendChild(root);
+    let selectedId = null, page = 'library', draft = '';
+    const content = root.querySelector('#mpr-content');
+    const esc = value => String(value == null ? '' : value).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    function records(){ return Store.list(); }
+    function selected(){ return selectedId ? Store.get(selectedId) : null; }
+    function refresh() {
+      const all = records();
+      root.querySelector('#mpr-count').textContent = all.length + '件';
+      root.querySelectorAll('#mpr-nav button').forEach(b => b.setAttribute('aria-current', b.dataset.page === page ? 'true' : 'false'));
+      if (page === 'library') renderLibrary();
+      else if (page === 'analysis') renderAnalysis();
+      else if (page === 'review') renderReview();
+      else renderCompare();
+    }
+    function renderLibrary() {
+      const all = records().sort((a,b)=>String(b.updatedAt).localeCompare(String(a.updatedAt)));
+      content.innerHTML = `
+        <div class="panel"><h3>研究レコード</h3><p class="muted">原文を保持し、根拠と設計を分けて記録します。</p><button class="primary" id="mpr-new">＋ 新しい研究</button></div>
+        <div class="panel">${all.length ? all.map(r=>`<div class="item"><b>${esc(r.title)}</b><div class="muted">${esc(r.musicType && r.musicType.value || '曲種未判定')} ・ 更新 ${esc(r.updatedAt.slice(0,10))} ・ 根拠 ${r.facts.length}件 ・ 未確定 ${r.unresolved.length}件</div><p class="muted">${esc(r.originalText.slice(0,140))}</p><div class="actions"><button data-open="${esc(r.recordId)}">開く</button><button data-export="${esc(r.recordId)}">JSON出力</button><button class="danger" data-delete="${esc(r.recordId)}">削除</button></div></div>`).join('') : '<p class="muted">研究レコードはまだありません。</p>'}</div>`;
+      content.querySelector('#mpr-new').onclick = ()=>{page='analysis';draft='';refresh();};
+      content.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>{selectedId=b.dataset.open;page='review';refresh();});
+      content.querySelectorAll('[data-export]').forEach(b=>b.onclick=()=>download(b.dataset.export));
+      content.querySelectorAll('[data-delete]').forEach(b=>b.onclick=()=>{if(confirm('この研究レコードを削除しますか？')){Store.deleteRecord(b.dataset.delete);if(selectedId===b.dataset.delete)selectedId=null;refresh();}});
+    }
+    function renderAnalysis() {
+      const r=selected();
+      content.innerHTML = `
+        <div class="panel"><h3>${r?'原文は変更せず、新しい研究として登録':'新しい研究を登録'}</h3>
+          <label>研究タイトル</label><input id="mpr-title" placeholder="例：ハルシオン号の舟唄" value="${esc(r?'': '')}">
+          <label>音楽制作プロンプト（原文）</label><textarea id="mpr-text" placeholder="音楽制作プロンプトをそのまま貼り付けてください">${esc(draft)}</textarea>
+          <p class="muted">この画面はプロンプト原文を登録します。AIによる自動解析は、接続先・認証設定を確認した後に追加します。</p>
+          <div class="actions"><button class="primary" id="mpr-save">原文を保存</button><button id="mpr-clear">クリア</button></div>
+        </div>`;
+      content.querySelector('#mpr-text').oninput=e=>draft=e.target.value;
+      content.querySelector('#mpr-clear').onclick=()=>{draft='';content.querySelector('#mpr-text').value='';};
+      content.querySelector('#mpr-save').onclick=()=>{
+        const text=content.querySelector('#mpr-text').value;
+        if(!text.trim()){alert('原文を入力してください。');return;}
+        const record=Model.createRecord({title:content.querySelector('#mpr-title').value.trim()||text.trim().split(/\n/)[0].slice(0,60),originalText:text});
+        const result=window.MusicPromptResearchValidator.validateRecord(record);
+        if(!result.valid){alert(result.errors.join('\n'));return;}
+        Store.saveRecord(record);selectedId=record.recordId;draft='';page='review';refresh();
+      };
+    }
+    function renderReview() {
+      const r=selected();
+      if(!r){content.innerHTML='<div class="panel">研究ライブラリからレコードを選択してください。</div>';return;}
+      content.innerHTML=`
+        <div class="panel"><h3>${esc(r.title)}</h3><p class="muted">原文は読み取り専用です。</p><pre>${esc(r.originalText)}</pre></div>
+        <div class="panel"><h3>根拠台帳</h3><p class="muted">明示・解釈・提案・未確定を分けて登録します。原文のsourceSpanが必要な明示根拠は範囲を検証します。</p>
+          <label>分類</label><select id="mpr-category"><option value="explicit">explicit（原文に明示）</option><option value="interpretation">interpretation（解釈）</option><option value="suggestion">suggestion（提案）</option><option value="unresolved">unresolved（未確定）</option></select>
+          <label>項目名 / field</label><input id="mpr-field" placeholder="例：design.theory.tempoBpm">
+          <label>値</label><input id="mpr-value" placeholder="例：68 BPM">
+          <label>原文の根拠箇所（明示の場合）</label><input id="mpr-source" placeholder="原文から該当箇所を正確に入力">
+          <div class="actions"><button class="primary" id="mpr-add-fact">根拠を追加</button></div>
+        </div>
+        <div class="panel">${r.facts.length ? r.facts.map(f=>`<div class="item"><span class="pill">${esc(f.category)}</span><span class="pill">${esc(f.status)}</span><b>${esc(f.field||'項目未設定')}</b><div>${esc(typeof f.value==='string'?f.value:JSON.stringify(f.value))}</div><small class="muted">${esc(f.sourceText||'原文位置なし')}</small></div>`).join(''):'<p class="muted">根拠はまだ登録されていません。</p>'}</div>`;
+      content.querySelector('#mpr-add-fact').onclick=()=>{
+        const category=content.querySelector('#mpr-category').value, field=content.querySelector('#mpr-field').value.trim(), value=content.querySelector('#mpr-value').value.trim(), source=content.querySelector('#mpr-source').value;
+        if(!field||!value){alert('項目名と値を入力してください。');return;}
+        let span=null;
+        if(category==='explicit'){
+          const start=Array.from(r.originalText).join('').indexOf(source);
+          if(!source||start<0){alert('explicitには原文内に存在する根拠箇所が必要です。');return;}
+          const prefix=Array.from(r.originalText).join('').slice(0,start);
+          span={start:Array.from(prefix).length,end:Array.from(prefix).length+Array.from(source).length};
+        }
+        const fact=Model.createFact({category,origin:'user',field,value,sourceText:category==='explicit'?source:'',sourceSpan:span,status:category==='explicit'?'confirmed':'needs_review'});
+        r.facts.push(fact);r.updatedAt=new Date().toISOString();
+        try{Store.saveRecord(r);refresh();}catch(e){alert('保存できませんでした：'+e.message);}
+      };
+    }
+    function renderCompare() {
+      const all=records();
+      content.innerHTML=`
+        <div class="panel"><h3>比較・バックアップ</h3><p class="muted">現段階ではレコード単位・全体のJSONバックアップを利用できます。生成結果の聴取評価やSuno/Gemini比較は観察記録モデルを追加して接続します。</p>
+          <div class="actions"><button class="primary" id="mpr-all-export">全件JSONを保存</button><button id="mpr-import">JSONを読み込む</button><input id="mpr-file" type="file" accept="application/json,.json" hidden></div>
+          <p class="muted">${all.length}件の研究レコードを保存中。</p>
+        </div>
+        <div class="panel"><h3>比較対象</h3>${all.map(r=>`<div class="item"><b>${esc(r.title)}</b><div class="muted">${esc(r.originalText.slice(0,100))}</div></div>`).join('')||'<p class="muted">比較できるレコードはありません。</p>'}</div>`;
+      content.querySelector('#mpr-all-export').onclick=()=>downloadAll();
+      const file=content.querySelector('#mpr-file');
+      content.querySelector('#mpr-import').onclick=()=>file.click();
+      file.onchange=async()=>{
+        if(!file.files[0])return;
+        try{const incoming=Store.validateImport(await file.files[0].text());if(!confirm(incoming.records.length+'件を追加しますか？'))return;Store.restore(JSON.stringify(incoming),'merge');alert('復元しました。');refresh();}
+        catch(e){alert('読み込みに失敗しました：'+e.message+(e.details?'\n'+e.details.join('\n'):''));}
+      };
+    }
+    function download(recordId) {
+      const record=Store.get(recordId);if(!record)return;
+      saveFile(record.title.replace(/[\\/:*?"<>|]/g,'_')+'.json',JSON.stringify(record,null,2));
+    }
+    function downloadAll(){saveFile('music-prompt-research-backup.json',Store.exportJSON());}
+    function saveFile(name,text){const blob=new Blob([text],{type:'application/json;charset=utf-8'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
+    launch.onclick=()=>{root.style.display='block';document.body.style.overflow='hidden';page='library';refresh();};
+    root.querySelector('#mpr-close').onclick=()=>{root.style.display='none';document.body.style.overflow='';};
+    root.querySelector('#mpr-nav').onclick=e=>{const b=e.target.closest('button[data-page]');if(b){page=b.dataset.page;refresh();}};
+    refresh();
+  }
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start,{once:true});else start();
+})();
