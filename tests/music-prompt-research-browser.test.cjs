@@ -30,7 +30,15 @@ test('music research workspace, unresolved resolution, design mapping and compar
   await page.click('#tp-workspace-nav [data-workspace="table"]');
   assert.equal(await page.locator('#rv').isVisible(),true);
 
+  await page.click('#views [data-v="s"]');
+  await page.waitForSelector('#jqa');
+  assert.equal(await page.locator('#jqa').evaluate(el=>el.parentElement.id),'sv');
+  assert.equal(await page.locator('#jqa').isVisible(),true);
   await page.click('#views [data-v="t"]');
+  assert.equal(await page.locator('#jqa').isVisible(),false);
+  await page.click('#views [data-v="s"]');
+  assert.equal(await page.locator('#jqa').isVisible(),true);
+
   await page.evaluate(()=>{
    document.querySelector('#tsl').open=true;
    document.querySelector('#slBan').hidden=false;

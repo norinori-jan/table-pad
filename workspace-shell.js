@@ -10,7 +10,7 @@
   const NEWS_IDS = ['tpnl-root', 'tpnc-open', 'tpnc-cover'];
   const TABLE_IDS = [
     'views','tabs','slBan','title','wrap','hint','tsl','bar','cv','fv','dv','lv','sv','xv','zv','rv',
-    'jqa','resource-tools','rSearch','rSummary','resource-grid'
+    
   ];
 
   function init() {
