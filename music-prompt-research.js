@@ -126,8 +126,34 @@
           <div class="actions"><button class="primary" id="mpr-all-export">全件JSONを保存</button><button id="mpr-import">JSONを読み込む</button><input id="mpr-file" type="file" accept="application/json,.json" hidden></div>
           <p class="muted">${all.length}件の研究レコードを保存中。</p>
         </div>
-        <div class="panel"><h3>比較対象</h3>${all.map(r=>`<div class="item"><b>${esc(r.title)}</b><div class="muted">${esc(r.originalText.slice(0,100))}</div></div>`).join('')||'<p class="muted">比較できるレコードはありません。</p>'}</div>`;
+        <div class="panel"><h3>生成結果の観察記録</h3>
+          <label>対象研究</label><select id="mpr-ob-record">${all.map(r=>`<option value="${esc(r.recordId)}">${esc(r.title)}</option>`).join('')}</select>
+          <label>生成サービス</label><select id="mpr-ob-service"><option>Suno</option><option>Gemini</option><option>その他</option></select>
+          <label>生成ID / URL（任意）</label><input id="mpr-ob-url" placeholder="生成結果URL。URLから音声取得できるとは限りません">
+          <label>歌詞の観察</label><textarea id="mpr-ob-lyrics" rows="2" placeholder="歌詞の傾向・好みとの一致など"></textarea>
+          <label>メロディ・サビの観察</label><textarea id="mpr-ob-melody" rows="2"></textarea>
+          <label>リズム・楽器の観察</label><textarea id="mpr-ob-sound" rows="2"></textarea>
+          <label>聴取評価・メモ</label><textarea id="mpr-ob-notes" rows="2"></textarea>
+          <div class="actions"><button class="primary" id="mpr-ob-save">観察記録を保存</button></div>
+        </div>
+        <div class="panel"><h3>生成結果の比較</h3>${all.map(r=>{const obs=Store.listObservations(r.recordId);return `<div class="item"><b>${esc(r.title)}</b><div class="muted">${obs.length}件の生成観察記録</div>${obs.map(o=>`<div class="item"><span class="pill">${esc(o.service)}</span><span class="muted">${esc(o.observedAt.slice(0,10))}</span><p>${esc(o.lyricsObservation||o.melodyObservation||o.instrumentObservation||o.listeningEvaluation||o.notes)}</p>${o.generationUrl?`<a href="${esc(o.generationUrl)}" target="_blank" rel="noopener noreferrer">生成ページを開く</a>`:''}</div>`).join('')}</div>`}).join('')||'<p class="muted">比較できるレコードはありません。</p>'}</div>
       content.querySelector('#mpr-all-export').onclick=()=>downloadAll();
+      content.querySelector('#mpr-ob-save').onclick=()=>{
+        const recordId=content.querySelector('#mpr-ob-record').value;
+        if(!recordId){alert('対象研究を先に登録してください。');return;}
+        const observation={
+          observationId:Model.id('observation'),recordId,
+          service:content.querySelector('#mpr-ob-service').value,
+          generationUrl:content.querySelector('#mpr-ob-url').value.trim()||null,
+          lyricsObservation:content.querySelector('#mpr-ob-lyrics').value,
+          melodyObservation:content.querySelector('#mpr-ob-melody').value,
+          instrumentObservation:content.querySelector('#mpr-ob-sound').value,
+          listeningEvaluation:content.querySelector('#mpr-ob-notes').value,
+          observedAt:new Date().toISOString()
+        };
+        try{Store.saveObservation(observation);refresh();alert('生成結果の観察記録を保存しました。');}
+        catch(e){alert('保存に失敗しました：'+e.message);}
+      };
       const file=content.querySelector('#mpr-file');
       content.querySelector('#mpr-import').onclick=()=>file.click();
       file.onchange=async()=>{
