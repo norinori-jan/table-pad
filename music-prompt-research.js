@@ -126,7 +126,7 @@
       content.querySelector('#mpr-add-fact').onclick=()=>{
         const category=content.querySelector('#mpr-category').value, field=content.querySelector('#mpr-field').value.trim(), value=content.querySelector('#mpr-value').value.trim(), source=content.querySelector('#mpr-source').value;
         const question=content.querySelector('#mpr-question').value.trim();
-        const options=content.querySelector('#mpr-options').value.split(/\\r?\\n/).map(x=>x.trim()).filter(Boolean);
+        const options=content.querySelector('#mpr-options').value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
         if(!field||(!value&&category!=='unresolved')){alert('項目名と値を入力してください。');return;}
         if(category==='unresolved'&&!question){alert('未確定事項の質問文を入力してください。');return;}
         let span=null;
