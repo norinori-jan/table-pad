@@ -1,0 +1,33 @@
+'use strict';
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const Model=require('../music-prompt-research-model.js');
+const Validator=require('../music-prompt-research-validator.js');
+const Store=require('../music-prompt-research-store.js');
+const Analysis=require('../music-prompt-research-analysis.js');
+function memory(){const m=new Map();return {getItem:k=>m.has(k)?m.get(k):null,setItem:(k,v)=>m.set(k,v),_map:m};}
+test('candidate and observation persist separately from research records',()=>{
+ const storage=memory(),store=Store.create({storage});
+ const r=Model.createRecord({originalText:'quiet folk song'});
+ store.saveRecord(r);
+ const run={analysisRunId:'run_1',status:'received'};
+ const candidate=Analysis.createCandidate({facts:[{id:'ai_fact',category:'interpretation',field:'genre',value:'folk'}]},run,r);
+ store.saveCandidate(candidate);
+ const observation=Analysis.createObservation({recordId:r.recordId,service:'Gemini',listeningEvaluation:'soft piano'});
+ store.saveObservation(observation);
+ const restored=Store.create({storage});
+ assert.equal(restored.listCandidates(r.recordId).length,1);
+ assert.equal(restored.listObservations(r.recordId)[0].service,'Gemini');
+ assert.equal(restored.list().length,1);
+});
+test('validator blocks a confirmed unresolved fact',()=>{
+ const r=Model.createRecord({originalText:'uncertain ending'});
+ r.facts.push(Model.createFact({id:'u1',category:'unresolved',origin:'prompt',field:'ending',value:'?',status:'confirmed'}));
+ assert.equal(Validator.validateRecord(r).valid,false);
+});
+test('approved candidate fact cannot be imported twice',()=>{
+ const r=Model.createRecord({originalText:'blues'}),run={analysisRunId:'run_1'};
+ const c=Analysis.createCandidate({facts:[{id:'f1',category:'interpretation',field:'genre',value:'blues'}]},run,r);
+ Analysis.approveFact(r,c,'f1',Model);
+ assert.throws(()=>Analysis.approveFact(r,c,'f1',Model),/ALREADY_IMPORTED/);
+});
