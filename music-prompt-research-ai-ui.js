@@ -37,7 +37,7 @@ function boot(){
  }
  function approve(index,factId){
   const r=selected(),c=candidates[index];if(!r||!c)return;
-  try{Analysis.approveFact(r,c,factId,Model);store().saveRecord(r);const fact=c.facts.find(f=>f.id===factId);fact._approved=true;render();alert('候補を根拠台帳へ追加しました。状態は needs_review です。内容を確認してから確定してください。');}
+  try{Analysis.approveFact(r,c,factId,Model);store().saveRecord(r);store().saveCandidate(c);const fact=c.facts.find(f=>f.id===factId);fact._approved=true;render();alert('候補を根拠台帳へ追加しました。状態は needs_review です。内容を確認してから確定してください。');}
   catch(e){alert('承認できません：'+e.message);}
  }
  nav.addEventListener('click',e=>{if(e.target.closest('[data-page="ai"]')){nav.querySelectorAll('button').forEach(x=>x.setAttribute('aria-current',x===b?'true':'false'));render();}});
