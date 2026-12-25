@@ -43,8 +43,47 @@ function setFactStatus(record,factId,status,approvedBy){
  fact.status=status;if(status==='confirmed'&&fact.category!=='explicit')fact.evidence={userApproved:true,approvedAt:new Date().toISOString(),approvedBy:'user'};
  record.updatedAt=new Date().toISOString();return fact;
 }
+function setDesignValue(record,path,value,factId){
+ if(typeof path!=='string'||!path.startsWith('design.'))return false;
+ const parts=path.slice(7).split('.');
+ if(!parts.length||parts.some(p=>!p||p==='__proto__'||p==='prototype'||p==='constructor'||!/^([A-Za-z_$][\\w$]*|\\d+)$/.test(p)))throw new Error('INVALID_DESIGN_PATH');
+ let node=record.design;
+ for(let i=0;i<parts.length-1;i++){
+  const key=parts[i];if(node[key]==null)node[key]=/^\\d+$/.test(parts[i+1])?[]:{};
+  if(typeof node[key]!=='object'||node[key]===null)throw new Error('DESIGN_PATH_CONFLICT');
+  node=node[key];
+ }
+ const key=parts[parts.length-1],existing=node[key];
+ if(isObject(existing)&&('value'in existing||'state'in existing||'factId'in existing)){
+  existing.value=clone(value);existing.state='specified';existing.factId=factId;existing.status='confirmed';
+ }else node[key]={value:clone(value),state:'specified',factId,status:'confirmed'};
+ return true;
+}
+function applyFactToDesign(record,fact){
+ if(!fact||typeof fact.field!=='string')return false;
+ return setDesignValue(record,fact.field,fact.value,fact.id);
+}
+function resolveUnresolved(record,unresolvedId,answer,Model){
+ const item=(record.unresolved||[]).find(q=>q.id===unresolvedId);
+ if(!item)throw new Error('UNRESOLVED_NOT_FOUND');
+ if(item.status!=='needs_review')throw new Error('UNRESOLVED_ALREADY_RESOLVED');
+ const text=String(answer==null?'':answer).trim();if(!text)throw new Error('ANSWER_REQUIRED');
+ const source=(record.facts||[]).find(f=>f.id===item.factId);
+ if(!source||source.category!=='unresolved'||source.status!=='needs_review')throw new Error('UNRESOLVED_SOURCE_FACT_INVALID');
+ const answeredAt=new Date().toISOString();
+ const fact=Model.createFact({category:'explicit',origin:'user_answer',field:item.targetPath||source.field,value:text,status:'confirmed',confidence:'high',evidence:{answerSource:'user',unresolvedId:item.id,answerText:text,answeredAt}});
+ fact.answerEvidence={unresolvedId:item.id,answeredAt,answerSource:'user',answerText:text};
+ record.facts.push(fact);
+ item.answer=text;item.answeredAt=answeredAt;item.answerSource='user';item.resolvedFactId=fact.id;
+ item.answerEvidence={questionId:item.id,answerText:text,answeredAt};
+ item.status='resolved';
+ if(item.targetPath)setDesignValue(record,item.targetPath,text,fact.id);
+ record.updatedAt=answeredAt;
+ if(Model.addRevision)Model.addRevision(record,'未確定事項への回答',null,{unresolvedId:item.id,factId:fact.id,value:text},'user');
+ return fact;
+}
 function createObservation(input){
  input=input||{};return {observationId:'obs_'+Date.now().toString(36)+Math.random().toString(36).slice(2,8),recordId:input.recordId||null,service:input.service||'unknown',generationId:input.generationId||null,generationUrl:input.generationUrl||null,observedAt:input.observedAt||new Date().toISOString(),title:input.title||'',lyricsObservation:input.lyricsObservation||'',melodyObservation:input.melodyObservation||'',chorusObservation:input.chorusObservation||'',rhythmObservation:input.rhythmObservation||'',instrumentObservation:input.instrumentObservation||'',listeningEvaluation:input.listeningEvaluation||'',notes:input.notes||''};
 }
-return {validateCandidate,createCandidate,approveFact,setFactStatus,createObservation};
+return {validateCandidate,createCandidate,approveFact,setFactStatus,setDesignValue,applyFactToDesign,resolveUnresolved,createObservation};
 });
