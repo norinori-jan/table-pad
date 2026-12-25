@@ -17,6 +17,18 @@
     const header = document.querySelector('body > header');
     if (!header || document.getElementById('tp-workspace-nav')) return;
 
+    const workspaceStyle = document.createElement('style');
+    workspaceStyle.id = 'tp-workspace-style';
+    workspaceStyle.textContent = `
+      #tp-workspace-nav{display:flex;gap:6px;overflow-x:auto;padding:8px 10px;background:var(--p,#181b24);border-bottom:1px solid var(--bd,#39445b);-webkit-overflow-scrolling:touch}
+      #tp-workspace-nav button{flex:0 0 auto;min-height:38px;padding:8px 11px;border:1px solid var(--bd,#39445b);border-radius:9px;background:var(--bg,#10141c);color:var(--tx,#eef1f7);font:600 13px -apple-system,BlinkMacSystemFont,"Hiragino Sans",sans-serif}
+      #tp-workspace-nav button.on{background:var(--blue,#2769ad);border-color:var(--blue,#2769ad);color:#fff}
+      #tp-workspaces{width:100%;min-width:0}
+      .tp-workspace{width:100%;min-width:0}
+      #tp-workspace-music{padding:0}
+    `;
+    document.head.appendChild(workspaceStyle);
+
     const nav = document.createElement('nav');
     nav.id = 'tp-workspace-nav';
     nav.setAttribute('aria-label', '作業画面');
