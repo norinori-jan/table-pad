@@ -131,7 +131,7 @@
           const prefix=r.originalText.slice(0,utf16Start);
           span={start:Array.from(prefix).length,end:Array.from(prefix).length+Array.from(source).length};
         }
-        const fact=Model.createFact({category,origin:'user',field,value,sourceText:category==='explicit'?source:'',sourceSpan:span,status:category==='explicit'?'confirmed':'needs_review'});
+        const fact=Model.createFact({category,origin:'user_edit',field,value,sourceText:category==='explicit'?source:'',sourceSpan:span,status:category==='explicit'?'confirmed':'needs_review'});
         r.facts.push(fact);r.updatedAt=new Date().toISOString();
         try{Store.saveRecord(r);refresh();}catch(e){alert('保存できませんでした：'+e.message);}
       };
@@ -152,7 +152,7 @@
           <label>リズム・楽器の観察</label><textarea id="mpr-ob-sound" rows="2"></textarea>
           <label>聴取評価・メモ</label><textarea id="mpr-ob-notes" rows="2"></textarea>
           <div class="actions"><button class="primary" id="mpr-ob-save">観察記録を保存</button></div>
-        </div>
+        </div>`;
       content.querySelector('#mpr-ob-save').disabled = all.length === 0;
       const compareItems = all.flatMap(r => Store.listObservations(r.recordId).map(o => ({record:r,observation:o})));
       const comparePanel = document.createElement('div');
@@ -164,7 +164,7 @@
         const recordId=content.querySelector('#mpr-ob-record').value;
         if(!recordId){alert('対象研究を先に登録してください。');return;}
         const observation={
-          observationId:Model.id('observation'),recordId,
+          observationSchemaVersion:'music-prompt-observation-v1',observationId:Model.id('observation'),recordId,
           service:content.querySelector('#mpr-ob-service').value,
           generationUrl:content.querySelector('#mpr-ob-url').value.trim()||null,
           lyricsObservation:content.querySelector('#mpr-ob-lyrics').value,
