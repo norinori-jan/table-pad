@@ -12,13 +12,16 @@ function validateCandidate(payload,record){
   const p='facts['+i+']';
   if(!isObject(fact)){errors.push(p+': object required');return;}
   if(!['explicit','interpretation','suggestion','unresolved'].includes(fact.category))errors.push(p+'.category: invalid');
+  if(fact.category==='explicit')errors.push(p+': AI candidate cannot create explicit facts');
   if(!fact.field)errors.push(p+'.field: required');
-  if(fact.category==='explicit'){
+  if(fact.category==='unresolved'&&(!fact.question||typeof fact.question!=='string'))errors.push(p+'.question: unresolved candidate requires a question');
+  if(fact.category==='suggestion'&&fact.sourceSpan!=null)errors.push(p+'.sourceSpan: suggestions must not claim prompt evidence');
+  if(fact.sourceSpan!=null){
    const span=fact.sourceSpan;
-   if(!span||!Number.isInteger(span.start)||!Number.isInteger(span.end)||span.start<0||span.end<span.start||span.end>points.length)errors.push(p+'.sourceSpan: valid Unicode code-point range required');
+   if(!Number.isInteger(span.start)||!Number.isInteger(span.end)||span.start<0||span.end<span.start||span.end>points.length)errors.push(p+'.sourceSpan: valid Unicode code-point range required');
    else if(points.slice(span.start,span.end).join('')!==String(fact.sourceText||''))errors.push(p+'.sourceText: does not match original prompt');
-  }
-  if(fact.category!=='explicit'&&fact.sourceSpan!=null)errors.push(p+'.sourceSpan: only explicit facts may cite prompt spans');
+  }else if(fact.category==='interpretation'&&fact.sourceText)errors.push(p+'.sourceText: source text requires source span');
+
  });
  return {valid:errors.length===0,errors};
 }
@@ -33,7 +36,7 @@ function approveFact(record,candidate,factId,Model){
  if(Model.hashText(record.originalText)!==candidate.sourceTextHash)throw new Error('SOURCE_TEXT_CHANGED');
  const newFact=Model.createFact({id:fact.id,category:fact.category,origin:'ai_analysis',field:fact.field,value:fact.value,sourceText:fact.sourceText||'',sourceSpan:fact.sourceSpan||null,confidence:fact.confidence||'medium',status:'needs_review',analysisRunId:candidate.analysisRunId,note:fact.note||''});
  if(record.facts.some(f=>f.id===newFact.id))throw new Error('DUPLICATE_FACT_ID');
- record.facts.push(newFact);candidate.approvedFactIds=Array.isArray(candidate.approvedFactIds)?candidate.approvedFactIds:[];candidate.approvedFactIds.push(factId);if(candidate.approvedFactIds.length===candidate.facts.length)candidate.status='approved';else candidate.status='partially_approved';record.updatedAt=new Date().toISOString();return newFact;
+ record.facts.push(newFact);if(newFact.category==='unresolved'&&fact.question){Model.addUnresolved(record,{factId:newFact.id,targetPath:newFact.field,question:fact.question,options:Array.isArray(fact.options)?fact.options:[],impacts:Array.isArray(fact.impacts)?fact.impacts:[]});}candidate.approvedFactIds=Array.isArray(candidate.approvedFactIds)?candidate.approvedFactIds:[];candidate.approvedFactIds.push(factId);if(candidate.approvedFactIds.length===candidate.facts.length)candidate.status='approved';else candidate.status='partially_approved';record.updatedAt=new Date().toISOString();return newFact;
 }
 function setFactStatus(record,factId,status,approvedBy){
  if(!['confirmed','needs_review','rejected'].includes(status))throw new Error('INVALID_FACT_STATUS');
