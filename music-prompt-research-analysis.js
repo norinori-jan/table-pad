@@ -107,14 +107,21 @@ function setDesignValue(record,path,value,factId){
    Object.assign(item,clone(value));
    item[idKey]=last;
    if(factId){
-    if(collection==='instruments')item.existenceFactId=factId;
-    else item.factId=factId;
+    if(collection==='instruments'){
+     const sourceFact=Array.isArray(record.facts)?record.facts.find(f=>f&&f.id===factId):null;
+     if(sourceFact&&sourceFact.category==='explicit'){item.existenceFactId=factId;delete item.presenceFactId;delete item.presenceStatus;}
+     else{item.presenceFactId=factId;item.presenceStatus=sourceFact?sourceFact.status:'needs_review';}
+    }else item.factId=factId;
    }
    return true;
   }
   if(collection==='instruments'){
    item.name=clone(value);
-   if(factId)item.existenceFactId=factId;
+   if(factId){
+    const sourceFact=Array.isArray(record.facts)?record.facts.find(f=>f&&f.id===factId):null;
+    if(sourceFact&&sourceFact.category==='explicit'){item.existenceFactId=factId;delete item.presenceFactId;delete item.presenceStatus;}
+    else{item.presenceFactId=factId;item.presenceStatus=sourceFact?sourceFact.status:'needs_review';}
+   }
   }else if(collection==='soundSources'){
    item.name=clone(value);
    if(factId)item.factId=factId;

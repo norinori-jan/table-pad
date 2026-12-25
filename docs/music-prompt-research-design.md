@@ -1898,7 +1898,7 @@ sourceSpanは保存・検証ともUnicodeコードポイント単位とする。
 
 楽器の存在、音域・音色・奏法、演奏上の役割を別の情報として扱う。
 
-- `instrument` は楽器の存在と識別を表す。
+- `instrument` は楽器の識別を表す。原文に明示された存在は `existenceFactId`（explicit fact）で参照し、AI由来の存在候補は `presenceFactId` と `presenceStatus` で別に保持する。AIの解釈・提案をexplicitへ昇格させない。
 - `attributes.register` は低音域・高音域などの音域を表す。
 - `attributes.timbre` は音色、`attributes.technique` は奏法を表す。
 - `roles[]` は主旋律、伴奏、和声、ベースライン、リズム、対旋律、装飾等の音楽的機能を表す。

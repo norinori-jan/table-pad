@@ -144,3 +144,25 @@ test('scalar facts map to named sound and instrument collection items with fact 
  assert.deepEqual(r.design.soundSources[0],{id:'sound_ship_creak',name:'船の軋み',factId:'fact_ship_creak'});
  assert.deepEqual(r.design.timeline.sectionDefinitions[0],{id:'section_intro',name:'Intro',factId:'fact_intro'});
 });
+
+test('AI instrument presence remains an interpretation reference, not explicit existence',()=>{
+ const r=record(),run=r.analysisRuns[0];
+ const c=Analysis.createCandidate({facts:[{id:'f_instrument',category:'interpretation',field:'design.instruments.instrument_accordion',value:{name:'アコーディオン',attributes:{},roles:[],relationships:[]}}]},run,r,Model);
+ const fact=Analysis.approveFact(r,c,'f_instrument',Model);
+ Analysis.setFactStatus(r,fact.id,'confirmed','user');
+ const item=r.design.instruments[0];
+ assert.equal(item.name,'アコーディオン');
+ assert.equal(item.presenceFactId,fact.id);
+ assert.equal(item.presenceStatus,'confirmed');
+ assert.equal(item.existenceFactId,undefined);
+ assert.equal(require('../music-prompt-research-validator.js').validateRecord(r).valid,true);
+});
+test('explicit instrument presence uses existenceFactId',()=>{
+ const r=record();
+ const fact=Model.createFact({id:'f_instrument_explicit',category:'explicit',origin:'user_edit',field:'design.instruments.instrument_accordion',value:{name:'アコーディオン'},sourceText:'68 BPM',sourceSpan:{start:4,end:10},status:'confirmed'});
+ r.facts.push(fact);
+ Analysis.applyFactToDesign(r,fact);
+ assert.equal(r.design.instruments[0].existenceFactId,fact.id);
+ assert.equal(r.design.instruments[0].presenceFactId,undefined);
+ assert.equal(require('../music-prompt-research-validator.js').validateRecord(r).valid,true);
+});
