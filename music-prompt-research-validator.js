@@ -179,6 +179,7 @@
       const p = 'generationObservations[' + i + ']';
       if (!isObject(item)) { errors.push(p + ': must be an object'); return; }
       if (!recordMap.has(item.recordId)) errors.push(p + '.recordId: unknown record reference');
+      if(item.observationSchemaVersion!=='music-prompt-observation-v1')errors.push(p+'.observationSchemaVersion: unsupported');
       ['service','observedAt'].forEach(k => { if (typeof item[k] !== 'string' || !item[k]) errors.push(p + '.' + k + ': required'); });
       ['generationId','generationUrl','title','lyricsObservation','melodyObservation','chorusObservation','rhythmObservation','instrumentObservation','listeningEvaluation','notes'].forEach(k => {
         if (item[k] != null && typeof item[k] !== 'string') errors.push(p + '.' + k + ': must be a string');
