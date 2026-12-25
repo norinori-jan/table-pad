@@ -102,12 +102,24 @@
         </div>
         <div class="panel">${r.facts.length ? r.facts.map(f=>`<div class="item"><span class="pill">${esc(f.category)}</span><span class="pill">${esc(f.status)}</span><b>${esc(f.field||'項目未設定')}</b><div>${esc(typeof f.value==='string'?f.value:JSON.stringify(f.value))}</div><small class="muted">${esc(f.sourceText||'原文位置なし')}</small>${f.status==='needs_review'&&f.origin==='ai'?'<div class="actions"><button data-confirm-fact="'+esc(f.id)+'">内容を確認して確定</button><button class="danger" data-reject-fact="'+esc(f.id)+'">却下</button></div>':''}</div>`).join(''):'<p class="muted">根拠はまだ登録されていません。</p>'}</div>`;
       content.querySelectorAll('[data-confirm-fact]').forEach(button=>button.onclick=()=>{
-        try{window.MusicPromptResearchAnalysis.setFactStatus(r,button.dataset.confirmFact,'confirmed','user');Store.saveRecord(r);refresh();}
+        try{const fact=window.MusicPromptResearchAnalysis.setFactStatus(r,button.dataset.confirmFact,'confirmed','user');window.MusicPromptResearchAnalysis.applyFactToDesign(r,fact);Store.saveRecord(r);refresh();}
         catch(error){alert('確定できません：'+error.message);}
       });
       content.querySelectorAll('[data-reject-fact]').forEach(button=>button.onclick=()=>{
         try{window.MusicPromptResearchAnalysis.setFactStatus(r,button.dataset.rejectFact,'rejected','user');Store.saveRecord(r);refresh();}
         catch(error){alert('却下できません：'+error.message);}
+      });
+      const openQuestions=(r.unresolved||[]).filter(q=>q.status==='needs_review');
+      const questionPanel=document.createElement('div');
+      questionPanel.className='panel';
+      questionPanel.innerHTML='<h3>未確定事項の解決</h3>'+ (openQuestions.length?openQuestions.map(q=>'<div class="item"><b>'+esc(q.question)+'</b><p class="muted">設計への反映先：'+esc(q.targetPath||'未指定')+'</p><label>回答</label>'+(q.options&&q.options.length?'<select data-question-answer="'+esc(q.id)+'"><option value="">選択してください</option>'+q.options.map(o=>'<option value="'+esc(o)+'">'+esc(o)+'</option>').join('')+'</select>':'<input data-question-answer="'+esc(q.id)+'" placeholder="回答を入力">')+'<div class="actions"><button data-resolve-question="'+esc(q.id)+'">回答を確定して設計へ反映</button></div></div>').join(''):'<p class="muted">未解決の質問はありません。</p>');
+      content.insertBefore(questionPanel,content.querySelector('#mpr-add-fact').parentElement.parentElement.nextElementSibling);
+      questionPanel.querySelectorAll('[data-resolve-question]').forEach(button=>button.onclick=()=>{
+        try{
+          const input=questionPanel.querySelector('[data-question-answer="'+button.dataset.resolveQuestion+'"]');
+          window.MusicPromptResearchAnalysis.resolveUnresolved(r,button.dataset.resolveQuestion,input.value,Model);
+          Store.saveRecord(r);refresh();
+        }catch(error){alert('回答を反映できません：'+error.message);}
       });
       content.querySelector('#mpr-add-fact').onclick=()=>{
         const category=content.querySelector('#mpr-category').value, field=content.querySelector('#mpr-field').value.trim(), value=content.querySelector('#mpr-value').value.trim(), source=content.querySelector('#mpr-source').value;
