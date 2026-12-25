@@ -136,7 +136,7 @@
           <label>聴取評価・メモ</label><textarea id="mpr-ob-notes" rows="2"></textarea>
           <div class="actions"><button class="primary" id="mpr-ob-save">観察記録を保存</button></div>
         </div>
-        <div class="panel"><h3>生成結果の比較</h3>${all.map(r=>{const obs=Store.listObservations(r.recordId);return `<div class="item"><b>${esc(r.title)}</b><div class="muted">${obs.length}件の生成観察記録</div>${obs.map(o=>`<div class="item"><span class="pill">${esc(o.service)}</span><span class="muted">${esc(o.observedAt.slice(0,10))}</span><p>${esc(o.lyricsObservation||o.melodyObservation||o.instrumentObservation||o.listeningEvaluation||o.notes)}</p>${o.generationUrl?`<a href="${esc(o.generationUrl)}" target="_blank" rel="noopener noreferrer">生成ページを開く</a>`:''}</div>`).join('')}</div>`}).join('')||'<p class="muted">比較できるレコードはありません。</p>'}</div>
+        <div class="panel"><h3>生成結果の比較</h3>${all.map(r=>{const obs=Store.listObservations(r.recordId);return `<div class="item"><b>${esc(r.title)}</b><div class="muted">${obs.length}件の生成観察記録</div>${obs.map(o=>`<div class="item"><span class="pill">${esc(o.service)}</span><span class="muted">${esc(o.observedAt.slice(0,10))}</span><p>${esc(o.lyricsObservation||o.melodyObservation||o.instrumentObservation||o.listeningEvaluation||o.notes)}</p>${o.generationUrl?`<a href="${esc(o.generationUrl)}" target="_blank" rel="noopener noreferrer">生成ページを開く</a>`:''}</div>`).join('')}</div>`}).join('')||'<p class="muted">比較できるレコードはありません。</p>'}</div>`;
       content.querySelector('#mpr-all-export').onclick=()=>downloadAll();
       content.querySelector('#mpr-ob-save').onclick=()=>{
         const recordId=content.querySelector('#mpr-ob-record').value;
