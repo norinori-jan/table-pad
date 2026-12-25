@@ -233,6 +233,8 @@
           if (fact.category === 'explicit') errors.push(p + '.facts[' + j + ']: candidate cannot create explicit facts');
           if (typeof fact.id !== 'string' || !fact.id.trim()) errors.push(p + '.facts[' + j + '].id: required');
           if (typeof fact.field !== 'string' || !fact.field) errors.push(p + '.facts[' + j + '].field: required');
+          if (fact.sourceText != null && typeof fact.sourceText !== 'string') errors.push(p + '.facts[' + j + '].sourceText: must be a string');
+          if (fact.sourceSpan == null && typeof fact.sourceText === 'string' && fact.sourceText.length) errors.push(p + '.facts[' + j + '].sourceText: sourceText requires sourceSpan');
           if (fact.sourceSpan != null) {
             const points = Array.from(record && typeof record.originalText === 'string' ? record.originalText : '');
             const span = fact.sourceSpan;
