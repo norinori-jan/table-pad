@@ -73,6 +73,26 @@
         next.updatedAt = new Date().toISOString();
         return write(next);
       },
+      saveAnalysisResult(record, candidate) {
+        const checked = Validator.validateRecord(record);
+        if (!checked.valid) {
+          const error = new Error('INVALID_RECORD');
+          error.details = checked.errors;
+          throw error;
+        }
+        if (!candidate || typeof candidate.candidateId !== 'string' || !candidate.candidateId ||
+            candidate.recordId !== record.recordId) throw new Error('INVALID_CANDIDATE');
+        const next = JSON.parse(JSON.stringify(read()));
+        const recordIndex = next.records.findIndex(item => item.recordId === record.recordId);
+        if (recordIndex >= 0) next.records[recordIndex] = JSON.parse(JSON.stringify(record));
+        else next.records.push(JSON.parse(JSON.stringify(record)));
+        next.analysisCandidates = Array.isArray(next.analysisCandidates) ? next.analysisCandidates : [];
+        const candidateIndex = next.analysisCandidates.findIndex(item => item.candidateId === candidate.candidateId);
+        if (candidateIndex >= 0) next.analysisCandidates[candidateIndex] = JSON.parse(JSON.stringify(candidate));
+        else next.analysisCandidates.push(JSON.parse(JSON.stringify(candidate)));
+        next.updatedAt = new Date().toISOString();
+        return write(next);
+      },
       deleteRecord(recordId) {
         const envelope = read();
         const next = JSON.parse(JSON.stringify(envelope));

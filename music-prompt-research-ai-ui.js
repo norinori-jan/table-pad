@@ -50,14 +50,14 @@ function boot(){
    const run={analysisRunId:Model.id('analysis'),provider:result.provider||'configured_endpoint',startedAt:result.startedAt,finishedAt:result.finishedAt,status:'received',model:null,requestHash:r.originalTextHash};
    r.analysisRuns.push(run);
    const candidate=Analysis.createCandidate(result.payload,run,r,Model);
-   candidates.unshift(candidate);store().saveRecord(r);store().saveCandidate(candidate);
+   store().saveAnalysisResult(r,candidate);candidates.unshift(candidate);
    render();const s=content.querySelector('#mpr-ai-status');if(s)s.textContent='候補を受信しました。採用する項目だけ個別に承認してください。';
   }catch(e){const s=content.querySelector('#mpr-ai-status');if(s)s.textContent='解析失敗：'+e.message+(e.details?' / '+e.details.join('; '):'');}
   finally{const button=content.querySelector('#mpr-ai-run');if(button)button.disabled=false;}
  }
  function approve(index,factId){
   const r=selected(),c=candidates[index];if(!r||!c)return;
-  try{const imported=Analysis.approveFact(r,c,factId,Model);store().saveRecord(r);store().saveCandidate(c);render();alert('候補を根拠台帳へ追加しました。状態は needs_review です。内容を確認してから確定してください。');}
+  try{const nextCandidate=JSON.parse(JSON.stringify(c));Analysis.approveFact(r,nextCandidate,factId,Model);store().saveAnalysisResult(r,nextCandidate);candidates[index]=nextCandidate;render();alert('候補を根拠台帳へ追加しました。状態は needs_review です。内容を確認してから確定してください。');}
   catch(e){alert('承認できません：'+e.message);}
  }
  nav.addEventListener('click',e=>{

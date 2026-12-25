@@ -7,6 +7,7 @@ function validateCandidate(payload,record){
  if(!isObject(payload))return {valid:false,errors:['candidate: object required']};
  if(!Array.isArray(payload.facts))errors.push('facts: array required');
  if(payload.designPatch!=null&&!isObject(payload.designPatch))errors.push('designPatch: object required');
+ if(isObject(payload.designPatch)&&Object.keys(payload.designPatch).length)errors.push('designPatch: direct patches are unsupported; use individually reviewed facts');
  const points=Array.from(record.originalText||'');
  (Array.isArray(payload.facts)?payload.facts:[]).forEach((fact,i)=>{
   const p='facts['+i+']';

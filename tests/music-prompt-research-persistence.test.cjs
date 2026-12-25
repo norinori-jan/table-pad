@@ -49,3 +49,24 @@ test('observation save rejects missing schema, required fields, and non-string v
  assert.throws(()=>store.saveObservation({observationId:'o1',recordId:r.recordId,service:'Suno',observedAt:new Date().toISOString()}),/INVALID_OBSERVATION/);
  assert.throws(()=>store.saveObservation({observationSchemaVersion:'music-prompt-observation-v1',observationId:'o2',recordId:r.recordId,service:'Suno',observedAt:new Date().toISOString(),chordsObservation:42}),/INVALID_OBSERVATION/);
 });
+
+test('analysis result saves record and candidate in one validated envelope write',()=>{
+ const storage=memory(),store=Store.create({storage});
+ const r=Model.createRecord({originalText:'quiet folk song'});
+ const run={analysisRunId:'run_atomic',status:'received'};
+ r.analysisRuns.push(run);
+ const candidate=Analysis.createCandidate({facts:[{id:'f_atomic',category:'suggestion',field:'design.genre',value:'folk'}]},run,r,Model);
+ store.saveAnalysisResult(r,candidate);
+ const restored=Store.create({storage});
+ assert.equal(restored.get(r.recordId).analysisRuns.length,1);
+ assert.equal(restored.listCandidates(r.recordId).length,1);
+});
+test('invalid candidate cannot leave a partially saved analysis run',()=>{
+ const storage=memory(),store=Store.create({storage});
+ const r=Model.createRecord({originalText:'quiet folk song'});
+ r.analysisRuns.push({analysisRunId:'run_bad',status:'received'});
+ const candidate={candidateId:'candidate_bad',recordId:r.recordId,analysisRunId:'run_bad',status:'needs_review',facts:[],approvedFacts:[],approvedFactIds:[],designPatch:{theory:{tempoBpm:120}}};
+ assert.throws(()=>store.saveAnalysisResult(r,candidate),/INVALID_BACKUP/);
+ assert.equal(store.list().length,0);
+ assert.equal(store.listCandidates(r.recordId).length,0);
+});

@@ -108,3 +108,12 @@ test('approved candidate fact keeps a distinct ID from the imported record fact'
  assert.deepEqual(c.approvedFacts[0],{candidateFactId:'candidate_fact_1',factId:imported.id,approvedAt:c.approvedFacts[0].approvedAt});
  assert.deepEqual(c.approvedFactIds,[imported.id]);
 });
+
+test('candidate rejects non-empty direct design patches before persistence',()=>{
+ const r=record(),run=r.analysisRuns[0];
+ const payload={facts:[{id:'f_ai',category:'suggestion',field:'design.theory.tempoBpm',value:68}],designPatch:{theory:{tempoBpm:68}}};
+ const checked=Analysis.validateCandidate(payload,r);
+ assert.equal(checked.valid,false);
+ assert.ok(checked.errors.some(e=>e.includes('direct patches are unsupported')));
+ assert.throws(()=>Analysis.createCandidate(payload,run,r,Model),/INVALID_ANALYSIS_CANDIDATE/);
+});
