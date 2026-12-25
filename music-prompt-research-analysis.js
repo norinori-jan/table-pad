@@ -29,10 +29,11 @@ function createCandidate(payload,run,record){
 function approveFact(record,candidate,factId,Model){
  const fact=candidate.facts.find(f=>f.id===factId);if(!fact)throw new Error('CANDIDATE_FACT_NOT_FOUND');
  if(candidate.status==='rejected')throw new Error('CANDIDATE_REJECTED');
+ if(candidate.approvedFactIds&&candidate.approvedFactIds.includes(factId))throw new Error('CANDIDATE_FACT_ALREADY_IMPORTED');
  if(record.originalTextHash!==candidate.sourceTextHash)throw new Error('SOURCE_TEXT_CHANGED');
  const newFact=Model.createFact({id:fact.id,category:fact.category,origin:'ai',field:fact.field,value:fact.value,sourceText:fact.sourceText||'',sourceSpan:fact.sourceSpan||null,confidence:fact.confidence||'medium',status:'needs_review',analysisRunId:candidate.analysisRunId,note:fact.note||''});
  if(record.facts.some(f=>f.id===newFact.id))throw new Error('DUPLICATE_FACT_ID');
- record.facts.push(newFact);record.updatedAt=new Date().toISOString();return newFact;
+ record.facts.push(newFact);candidate.approvedFactIds=Array.isArray(candidate.approvedFactIds)?candidate.approvedFactIds:[];candidate.approvedFactIds.push(factId);record.updatedAt=new Date().toISOString();return newFact;
 }
 function setFactStatus(record,factId,status,approvedBy){
  if(!['confirmed','needs_review','rejected'].includes(status))throw new Error('INVALID_FACT_STATUS');
