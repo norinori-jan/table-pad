@@ -31,10 +31,10 @@ test('candidate keeps AI suggestions pending review',()=>{
 test('AI fact can only be confirmed with explicit user approval',()=>{
  const r=record(),run=r.analysisRuns[0];
  const c=Analysis.createCandidate({facts:[{id:'f_ai',category:'suggestion',field:'mood',value:'nostalgic'}]},run,r);
- Analysis.approveFact(r,c,'f_ai',Model);
- assert.throws(()=>Analysis.setFactStatus(r,'f_ai','confirmed'),/USER_APPROVAL_REQUIRED/);
- Analysis.setFactStatus(r,'f_ai','confirmed','user');
- assert.equal(r.facts.find(f=>f.id==='f_ai').evidence.userApproved,true);
+ const imported=Analysis.approveFact(r,c,'f_ai',Model);
+ assert.throws(()=>Analysis.setFactStatus(r,imported.id,'confirmed'),/USER_APPROVAL_REQUIRED/);
+ Analysis.setFactStatus(r,imported.id,'confirmed','user');
+ assert.equal(r.facts.find(f=>f.id===imported.id).evidence.userApproved,true);
 });
 test('candidate cannot be approved after source prompt hash changes',()=>{
  const r=record(),run=r.analysisRuns[0];
