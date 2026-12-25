@@ -125,8 +125,12 @@
         return { restored: true, count: incoming.records.length, total: next.records.length };
       },
       saveObservation(observation) {
-        if (!observation || typeof observation.observationId !== 'string' || !observation.observationId ||
-            typeof observation.recordId !== 'string' || !observation.recordId) throw new Error('INVALID_OBSERVATION');
+        const checked = Validator.validateObservation(observation);
+        if (!checked.valid) {
+          const error = new Error('INVALID_OBSERVATION');
+          error.details = checked.errors;
+          throw error;
+        }
         const envelope = read();
         if (!envelope.records.some(record => record.recordId === observation.recordId)) throw new Error('OBSERVATION_RECORD_NOT_FOUND');
         const next = JSON.parse(JSON.stringify(envelope));
