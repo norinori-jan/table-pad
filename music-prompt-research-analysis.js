@@ -25,9 +25,16 @@ function validateCandidate(payload,record){
  });
  return {valid:errors.length===0,errors};
 }
-function createCandidate(payload,run,record){
+function createCandidate(payload,run,record,Model){
  const checked=validateCandidate(payload,record);if(!checked.valid){const e=new Error('INVALID_ANALYSIS_CANDIDATE');e.details=checked.errors;throw e;}
- return {candidateId:'candidate_'+Date.now().toString(36)+Math.random().toString(36).slice(2,8),recordId:record.recordId,analysisRunId:run.analysisRunId,createdAt:new Date().toISOString(),status:'needs_review',facts:clone(payload.facts),designPatch:clone(payload.designPatch||{}),summary:String(payload.summary||''),sourceTextHash:record.originalTextHash};
+ const seen=new Set();
+ const facts=payload.facts.map(fact=>{
+  let id=typeof fact.id==='string'&&fact.id.trim()?fact.id.trim():(Model&&Model.id?Model.id('candidate_fact'):'candidate_fact_'+Date.now().toString(36)+Math.random().toString(36).slice(2,8));
+  if(seen.has(id))throw new Error('DUPLICATE_CANDIDATE_FACT_ID');
+  seen.add(id);
+  return Object.assign({},clone(fact),{id});
+ });
+ return {candidateId:'candidate_'+Date.now().toString(36)+Math.random().toString(36).slice(2,8),recordId:record.recordId,analysisRunId:run.analysisRunId,createdAt:new Date().toISOString(),status:'needs_review',facts,approvedFactIds:[],designPatch:clone(payload.designPatch||{}),summary:String(payload.summary||''),sourceTextHash:record.originalTextHash};
 }
 function approveFact(record,candidate,factId,Model){
  const fact=candidate.facts.find(f=>f.id===factId);if(!fact)throw new Error('CANDIDATE_FACT_NOT_FOUND');
