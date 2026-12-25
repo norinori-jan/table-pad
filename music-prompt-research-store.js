@@ -125,8 +125,10 @@
         return { restored: true, count: incoming.records.length, total: next.records.length };
       },
       saveObservation(observation) {
-        if (!observation || typeof observation.observationId !== 'string' || !observation.observationId) throw new Error('INVALID_OBSERVATION');
+        if (!observation || typeof observation.observationId !== 'string' || !observation.observationId ||
+            typeof observation.recordId !== 'string' || !observation.recordId) throw new Error('INVALID_OBSERVATION');
         const envelope = read();
+        if (!envelope.records.some(record => record.recordId === observation.recordId)) throw new Error('OBSERVATION_RECORD_NOT_FOUND');
         const next = JSON.parse(JSON.stringify(envelope));
         next.generationObservations = Array.isArray(next.generationObservations) ? next.generationObservations : [];
         const index = next.generationObservations.findIndex(item => item.observationId === observation.observationId);
@@ -140,8 +142,10 @@
         return items.filter(item => !recordId || item.recordId === recordId);
       },
       saveCandidate(candidate) {
-        if (!candidate || typeof candidate.candidateId !== 'string' || !candidate.candidateId) throw new Error('INVALID_CANDIDATE');
+        if (!candidate || typeof candidate.candidateId !== 'string' || !candidate.candidateId ||
+            typeof candidate.recordId !== 'string' || !candidate.recordId) throw new Error('INVALID_CANDIDATE');
         const envelope = read();
+        if (!envelope.records.some(record => record.recordId === candidate.recordId)) throw new Error('CANDIDATE_RECORD_NOT_FOUND');
         const next = JSON.parse(JSON.stringify(envelope));
         next.analysisCandidates = Array.isArray(next.analysisCandidates) ? next.analysisCandidates : [];
         const index = next.analysisCandidates.findIndex(item => item.candidateId === candidate.candidateId);
