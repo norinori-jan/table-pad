@@ -44,7 +44,7 @@
     const musicPane = document.getElementById('tp-workspace-music');
     if (!musicPane) return;
     musicPane.appendChild(root);
-    let selectedId = null, page = 'library', draft = '';
+    let selectedId = window.__mprSelectedId || null, page = 'library', draft = '';
     const content = root.querySelector('#mpr-content');
     const esc = value => String(value == null ? '' : value).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
     function records(){ return Store.list(); }
@@ -66,7 +66,7 @@
       content.querySelector('#mpr-new').onclick = ()=>{page='analysis';draft='';refresh();};
       content.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>{selectedId=b.dataset.open;window.__mprSelectedId=selectedId;page='review';refresh();});
       content.querySelectorAll('[data-export]').forEach(b=>b.onclick=()=>download(b.dataset.export));
-      content.querySelectorAll('[data-delete]').forEach(b=>b.onclick=()=>{if(confirm('この研究レコードを削除しますか？')){Store.deleteRecord(b.dataset.delete);if(selectedId===b.dataset.delete)selectedId=null;refresh();}});
+      content.querySelectorAll('[data-delete]').forEach(b=>b.onclick=()=>{if(confirm('この研究レコードを削除しますか？')){Store.deleteRecord(b.dataset.delete);if(selectedId===b.dataset.delete){selectedId=null;window.__mprSelectedId=null;}refresh();}});
     }
     function renderAnalysis() {
       const r=selected();
@@ -213,7 +213,7 @@
     window.addEventListener('tablepad:workspacechange', event => {
       const active = event.detail && event.detail.workspace === 'music';
       root.style.display = active ? 'block' : 'none';
-      if (active) { page = 'library'; refresh(); }
+      if (active) { refresh(); }
     });
     root.querySelector('#mpr-close').onclick=()=>{
       const tableButton=document.querySelector('#tp-workspace-nav [data-workspace="table"]');
