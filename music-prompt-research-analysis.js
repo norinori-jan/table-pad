@@ -15,6 +15,8 @@ function validateCandidate(payload,record){
   if(!['explicit','interpretation','suggestion','unresolved'].includes(fact.category))errors.push(p+'.category: invalid');
   if(fact.category==='explicit')errors.push(p+': AI candidate cannot create explicit facts');
   if(!fact.field)errors.push(p+'.field: required');
+  if(fact.sourceText!=null&&typeof fact.sourceText!=='string')errors.push(p+'.sourceText: string required');
+  if(fact.sourceSpan==null&&typeof fact.sourceText==='string'&&fact.sourceText.length)errors.push(p+'.sourceText: sourceText requires sourceSpan');
   if(fact.category==='unresolved'&&(!fact.question||typeof fact.question!=='string'))errors.push(p+'.question: unresolved candidate requires a question');
   if(fact.category==='suggestion'&&fact.sourceSpan!=null)errors.push(p+'.sourceSpan: suggestions must not claim prompt evidence');
   if(fact.sourceSpan!=null){
