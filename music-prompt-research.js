@@ -56,6 +56,10 @@
       if (page === 'library') renderLibrary();
       else if (page === 'analysis') renderAnalysis();
       else if (page === 'review') renderReview();
+      else if (page === 'ai') {
+        if (window.MusicPromptResearchAIUI && typeof window.MusicPromptResearchAIUI.render === 'function') window.MusicPromptResearchAIUI.render();
+        else renderLibrary();
+      }
       else renderCompare();
     }
     function renderLibrary() {
