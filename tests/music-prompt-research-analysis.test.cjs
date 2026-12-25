@@ -26,7 +26,7 @@ test('candidate keeps AI suggestions pending review',()=>{
  assert.equal(c.status,'needs_review');
  const f=Analysis.approveFact(r,c,'f_ai',Model);
  assert.equal(f.status,'needs_review');
- assert.equal(f.origin,'ai');
+ assert.equal(f.origin,'ai_analysis');
 });
 test('AI fact can only be confirmed with explicit user approval',()=>{
  const r=record(),run=r.analysisRuns[0];
@@ -48,4 +48,25 @@ test('generation observation is separate from analysis run',()=>{
  assert.equal(o.listeningEvaluation,'quiet vocal');
  assert.ok(o.observationId);
  assert.equal(o.analysisRunId,undefined);
+});
+
+test('answered unresolved question creates confirmed user-answer fact and maps design',()=>{
+ const r=record();
+ const unresolved=Model.createFact({id:'fact_repeat_question',category:'unresolved',origin:'prompt',field:'design.timeline.repeatPolicy',value:null,status:'needs_review'});
+ r.facts.push(unresolved);
+ r.unresolved.push({id:'question_repeat',factId:unresolved.id,targetPath:'design.timeline.repeatPolicy',question:'Repeat which scope?',options:['bar-12-only','whole-12-bars'],answer:null,answeredAt:null,answerSource:null,resolvedFactId:null,answerEvidence:null,status:'needs_review'});
+ const answer=Analysis.resolveUnresolved(r,'question_repeat','whole-12-bars',Model);
+ assert.equal(answer.origin,'user_answer');
+ assert.equal(r.unresolved[0].status,'resolved');
+ assert.equal(r.design.timeline.repeatPolicy.value,'whole-12-bars');
+ assert.equal(r.design.timeline.repeatPolicy.factId,answer.id);
+});
+test('confirmed AI fact maps design only after explicit user approval',()=>{
+ const r=record(),run=r.analysisRuns[0];
+ const c=Analysis.createCandidate({facts:[{id:'f_ai',category:'interpretation',field:'design.basic.genre',value:'folk'}]},run,r);
+ const fact=Analysis.approveFact(r,c,'f_ai',Model);
+ assert.equal(r.design.basic.genre,undefined);
+ Analysis.setFactStatus(r,fact.id,'confirmed','user');
+ assert.equal(r.design.basic.genre.value,'folk');
+ assert.equal(r.design.basic.genre.factId,fact.id);
 });
