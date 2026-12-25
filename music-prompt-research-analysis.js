@@ -33,14 +33,14 @@ function approveFact(record,candidate,factId,Model){
  if(Model.hashText(record.originalText)!==candidate.sourceTextHash)throw new Error('SOURCE_TEXT_CHANGED');
  const newFact=Model.createFact({id:fact.id,category:fact.category,origin:'ai_analysis',field:fact.field,value:fact.value,sourceText:fact.sourceText||'',sourceSpan:fact.sourceSpan||null,confidence:fact.confidence||'medium',status:'needs_review',analysisRunId:candidate.analysisRunId,note:fact.note||''});
  if(record.facts.some(f=>f.id===newFact.id))throw new Error('DUPLICATE_FACT_ID');
- record.facts.push(newFact);candidate.approvedFactIds=Array.isArray(candidate.approvedFactIds)?candidate.approvedFactIds:[];candidate.approvedFactIds.push(factId);if(newFact.field&&newFact.field.startsWith('design.'))applyFactToDesign(record,newFact);if(candidate.approvedFactIds.length===candidate.facts.length)candidate.status='approved';else candidate.status='partially_approved';record.updatedAt=new Date().toISOString();return newFact;
+ record.facts.push(newFact);candidate.approvedFactIds=Array.isArray(candidate.approvedFactIds)?candidate.approvedFactIds:[];candidate.approvedFactIds.push(factId);if(candidate.approvedFactIds.length===candidate.facts.length)candidate.status='approved';else candidate.status='partially_approved';record.updatedAt=new Date().toISOString();return newFact;
 }
 function setFactStatus(record,factId,status,approvedBy){
  if(!['confirmed','needs_review','rejected'].includes(status))throw new Error('INVALID_FACT_STATUS');
  const fact=record.facts.find(f=>f.id===factId);if(!fact)throw new Error('FACT_NOT_FOUND');
  if(status==='confirmed'&&fact.category!=='explicit'&&approvedBy!=='user')throw new Error('USER_APPROVAL_REQUIRED');
  if(status==='confirmed'&&fact.category==='unresolved')throw new Error('UNRESOLVED_FACT_CANNOT_BE_CONFIRMED');
- fact.status=status;if(status==='confirmed'&&fact.category!=='explicit')fact.evidence={userApproved:true,approvedAt:new Date().toISOString(),approvedBy:'user'};
+ fact.status=status;if(status==='confirmed'&&fact.category!=='explicit')fact.evidence={userApproved:true,approvedAt:new Date().toISOString(),approvedBy:'user'};if(status==='confirmed'&&fact.field&&fact.field.startsWith('design.'))applyFactToDesign(record,fact);
  record.updatedAt=new Date().toISOString();return fact;
 }
 function setDesignValue(record,path,value,factId){
@@ -83,7 +83,7 @@ function resolveUnresolved(record,unresolvedId,answer,Model){
  return fact;
 }
 function createObservation(input){
- input=input||{};return {observationId:'obs_'+Date.now().toString(36)+Math.random().toString(36).slice(2,8),recordId:input.recordId||null,service:input.service||'unknown',generationId:input.generationId||null,generationUrl:input.generationUrl||null,observedAt:input.observedAt||new Date().toISOString(),title:input.title||'',lyricsObservation:input.lyricsObservation||'',melodyObservation:input.melodyObservation||'',chorusObservation:input.chorusObservation||'',rhythmObservation:input.rhythmObservation||'',instrumentObservation:input.instrumentObservation||'',listeningEvaluation:input.listeningEvaluation||'',notes:input.notes||''};
+ input=input||{};return {observationSchemaVersion:'music-prompt-observation-v1',observationId:'obs_'+Date.now().toString(36)+Math.random().toString(36).slice(2,8),recordId:input.recordId||null,service:input.service||'unknown',generationId:input.generationId||null,generationUrl:input.generationUrl||null,observedAt:input.observedAt||new Date().toISOString(),title:input.title||'',lyricsObservation:input.lyricsObservation||'',melodyObservation:input.melodyObservation||'',chorusObservation:input.chorusObservation||'',rhythmObservation:input.rhythmObservation||'',instrumentObservation:input.instrumentObservation||'',listeningEvaluation:input.listeningEvaluation||'',notes:input.notes||''};
 }
 return {validateCandidate,createCandidate,approveFact,setFactStatus,setDesignValue,applyFactToDesign,resolveUnresolved,createObservation};
 });
