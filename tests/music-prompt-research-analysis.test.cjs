@@ -126,7 +126,8 @@ test('design paths create and update stable-ID array entries without string-key 
  Analysis.setDesignValue(r,'design.timeline.sectionDefinitions.section_chorus',{name:'Chorus'},'fact_chorus');
  assert.equal(r.design.instruments.length,1);
  assert.equal(r.design.instruments[0].id,'instrument_accordion');
- assert.equal(r.design.instruments[0].existenceFactId,'fact_instrument');
+ assert.equal(r.design.instruments[0].presenceFactId,'fact_instrument');
+ assert.equal(r.design.instruments[0].presenceStatus,'needs_review');
  assert.equal(r.design.instruments[0].attributes.register.value,'low');
  assert.equal(r.design.soundSources[0].id,'sound_bell');
  assert.equal(r.design.soundSources[0].factId,'fact_bell');
@@ -140,7 +141,7 @@ test('scalar facts map to named sound and instrument collection items with fact 
  Analysis.setDesignValue(r,'design.instruments.instrument_accordion','アコーディオン','fact_accordion');
  Analysis.setDesignValue(r,'design.soundSources.sound_ship_creak','船の軋み','fact_ship_creak');
  Analysis.setDesignValue(r,'design.timeline.sectionDefinitions.section_intro','Intro','fact_intro');
- assert.deepEqual(r.design.instruments[0],{id:'instrument_accordion',name:'アコーディオン',existenceFactId:'fact_accordion'});
+ assert.deepEqual(r.design.instruments[0],{id:'instrument_accordion',name:'アコーディオン',presenceFactId:'fact_accordion',presenceStatus:'needs_review'});
  assert.deepEqual(r.design.soundSources[0],{id:'sound_ship_creak',name:'船の軋み',factId:'fact_ship_creak'});
  assert.deepEqual(r.design.timeline.sectionDefinitions[0],{id:'section_intro',name:'Intro',factId:'fact_intro'});
 });
