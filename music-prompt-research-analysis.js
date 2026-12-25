@@ -39,11 +39,17 @@ function createCandidate(payload,run,record,Model){
 function approveFact(record,candidate,factId,Model){
  const fact=candidate.facts.find(f=>f.id===factId);if(!fact)throw new Error('CANDIDATE_FACT_NOT_FOUND');
  if(candidate.status==='rejected')throw new Error('CANDIDATE_REJECTED');
- if(candidate.approvedFactIds&&candidate.approvedFactIds.includes(factId))throw new Error('CANDIDATE_FACT_ALREADY_IMPORTED');
+ candidate.approvedFacts=Array.isArray(candidate.approvedFacts)?candidate.approvedFacts:[];
+ if(candidate.approvedFacts.some(item=>item.candidateFactId===factId))throw new Error('CANDIDATE_FACT_ALREADY_IMPORTED');
  if(Model.hashText(record.originalText)!==candidate.sourceTextHash)throw new Error('SOURCE_TEXT_CHANGED');
- const newFact=Model.createFact({id:fact.id,category:fact.category,origin:'ai_analysis',field:fact.field,value:fact.value,sourceText:fact.sourceText||'',sourceSpan:fact.sourceSpan||null,confidence:fact.confidence||'medium',status:'needs_review',analysisRunId:candidate.analysisRunId,note:fact.note||''});
+ const newFact=Model.createFact({id:Model.id('fact'),category:fact.category,origin:'ai_analysis',field:fact.field,value:fact.value,sourceText:fact.sourceText||'',sourceSpan:fact.sourceSpan||null,confidence:fact.confidence||'medium',status:'needs_review',analysisRunId:candidate.analysisRunId,note:fact.note||''});
  if(record.facts.some(f=>f.id===newFact.id))throw new Error('DUPLICATE_FACT_ID');
- record.facts.push(newFact);if(newFact.category==='unresolved'&&fact.question){Model.addUnresolved(record,{factId:newFact.id,targetPath:newFact.field,question:fact.question,options:Array.isArray(fact.options)?fact.options:[],impacts:Array.isArray(fact.impacts)?fact.impacts:[]});}candidate.approvedFactIds=Array.isArray(candidate.approvedFactIds)?candidate.approvedFactIds:[];candidate.approvedFactIds.push(factId);if(candidate.approvedFactIds.length===candidate.facts.length)candidate.status='approved';else candidate.status='partially_approved';record.updatedAt=new Date().toISOString();return newFact;
+ record.facts.push(newFact);
+ if(newFact.category==='unresolved'&&fact.question)Model.addUnresolved(record,{factId:newFact.id,targetPath:newFact.field,question:fact.question,options:Array.isArray(fact.options)?fact.options:[],impacts:Array.isArray(fact.impacts)?fact.impacts:[]});
+ candidate.approvedFacts.push({candidateFactId:factId,factId:newFact.id,approvedAt:new Date().toISOString()});
+ candidate.approvedFactIds=candidate.approvedFacts.map(item=>item.factId);
+ candidate.status=candidate.approvedFacts.length===candidate.facts.length?'approved':'partially_approved';
+ record.updatedAt=new Date().toISOString();return newFact;
 }
 function setFactStatus(record,factId,status,approvedBy){
  if(!['confirmed','needs_review','rejected'].includes(status))throw new Error('INVALID_FACT_STATUS');
