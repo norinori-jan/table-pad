@@ -39,6 +39,7 @@ function setFactStatus(record,factId,status,approvedBy){
  if(!['confirmed','needs_review','rejected'].includes(status))throw new Error('INVALID_FACT_STATUS');
  const fact=record.facts.find(f=>f.id===factId);if(!fact)throw new Error('FACT_NOT_FOUND');
  if(status==='confirmed'&&fact.category!=='explicit'&&approvedBy!=='user')throw new Error('USER_APPROVAL_REQUIRED');
+ if(status==='confirmed'&&fact.category==='unresolved')throw new Error('UNRESOLVED_FACT_CANNOT_BE_CONFIRMED');
  fact.status=status;if(status==='confirmed'&&fact.category!=='explicit')fact.evidence={userApproved:true,approvedAt:new Date().toISOString(),approvedBy:'user'};
  record.updatedAt=new Date().toISOString();return fact;
 }
