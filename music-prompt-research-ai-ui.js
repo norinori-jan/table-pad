@@ -43,11 +43,10 @@ function boot(){
  nav.addEventListener('click',e=>{
   if(!e.target.closest('[data-page="ai"]'))return;
   e.preventDefault();
-  e.stopPropagation();
-  e.stopImmediatePropagation();
   nav.querySelectorAll('button').forEach(x=>x.setAttribute('aria-current',x===b?'true':'false'));
   render();
  },true);
+ window.MusicPromptResearchAIUI={render};
  window.__mprSelectedId=window.__mprSelectedId||null;
  const originalClick=nav.onclick;
  const observer=new MutationObserver(()=>{const selectedText=root.querySelector('#mpr-count');if(root.style.display!=='none'&&b.getAttribute('aria-current')==='true')render();});
