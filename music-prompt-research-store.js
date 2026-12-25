@@ -110,6 +110,36 @@
         write(next);
         return { restored: true, count: incoming.records.length, total: next.records.length };
       },
+      saveObservation(observation) {
+        if (!observation || typeof observation.observationId !== 'string' || !observation.observationId) throw new Error('INVALID_OBSERVATION');
+        const envelope = read();
+        const next = JSON.parse(JSON.stringify(envelope));
+        next.generationObservations = Array.isArray(next.generationObservations) ? next.generationObservations : [];
+        const index = next.generationObservations.findIndex(item => item.observationId === observation.observationId);
+        if (index >= 0) next.generationObservations[index] = JSON.parse(JSON.stringify(observation));
+        else next.generationObservations.push(JSON.parse(JSON.stringify(observation)));
+        next.updatedAt = new Date().toISOString();
+        return write(next);
+      },
+      listObservations(recordId) {
+        const items = read().generationObservations || [];
+        return items.filter(item => !recordId || item.recordId === recordId);
+      },
+      saveCandidate(candidate) {
+        if (!candidate || typeof candidate.candidateId !== 'string' || !candidate.candidateId) throw new Error('INVALID_CANDIDATE');
+        const envelope = read();
+        const next = JSON.parse(JSON.stringify(envelope));
+        next.analysisCandidates = Array.isArray(next.analysisCandidates) ? next.analysisCandidates : [];
+        const index = next.analysisCandidates.findIndex(item => item.candidateId === candidate.candidateId);
+        if (index >= 0) next.analysisCandidates[index] = JSON.parse(JSON.stringify(candidate));
+        else next.analysisCandidates.push(JSON.parse(JSON.stringify(candidate)));
+        next.updatedAt = new Date().toISOString();
+        return write(next);
+      },
+      listCandidates(recordId) {
+        const items = read().analysisCandidates || [];
+        return items.filter(item => !recordId || item.recordId === recordId);
+      },
       backup: () => JSON.stringify(read(), null, 2)
     };
   }
