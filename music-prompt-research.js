@@ -98,6 +98,8 @@
           <label>項目名 / field</label><input id="mpr-field" placeholder="例：design.theory.tempoBpm">
           <label>値</label><input id="mpr-value" placeholder="例：68 BPM">
           <label>原文の根拠箇所（明示の場合）</label><input id="mpr-source" placeholder="原文から該当箇所を正確に入力">
+          <label>未確定事項の質問（unresolvedの場合）</label><input id="mpr-question" placeholder="例：12小節目だけを繰り返しますか？">
+          <label>回答選択肢（任意・1行に1つ）</label><textarea id="mpr-options" rows="2" placeholder="bar-12-only&#10;whole-12-bars"></textarea>
           <div class="actions"><button class="primary" id="mpr-add-fact">根拠を追加</button></div>
         </div>
         <div class="panel">${r.facts.length ? r.facts.map(f=>`<div class="item"><span class="pill">${esc(f.category)}</span><span class="pill">${esc(f.status)}</span><b>${esc(f.field||'項目未設定')}</b><div>${esc(typeof f.value==='string'?f.value:JSON.stringify(f.value))}</div><small class="muted">${esc(f.sourceText||'原文位置なし')}</small>${f.status==='needs_review'&&f.category!=='unresolved'?'<div class="actions"><button data-confirm-fact="'+esc(f.id)+'">内容を確認して確定</button><button class="danger" data-reject-fact="'+esc(f.id)+'">却下</button></div>':''}</div>`).join(''):'<p class="muted">根拠はまだ登録されていません。</p>'}</div>`;
@@ -123,7 +125,10 @@
       });
       content.querySelector('#mpr-add-fact').onclick=()=>{
         const category=content.querySelector('#mpr-category').value, field=content.querySelector('#mpr-field').value.trim(), value=content.querySelector('#mpr-value').value.trim(), source=content.querySelector('#mpr-source').value;
-        if(!field||!value){alert('項目名と値を入力してください。');return;}
+        const question=content.querySelector('#mpr-question').value.trim();
+        const options=content.querySelector('#mpr-options').value.split(/\\r?\\n/).map(x=>x.trim()).filter(Boolean);
+        if(!field||(!value&&category!=='unresolved')){alert('項目名と値を入力してください。');return;}
+        if(category==='unresolved'&&!question){alert('未確定事項の質問文を入力してください。');return;}
         let span=null;
         if(category==='explicit'){
           const utf16Start=r.originalText.indexOf(source);
@@ -131,8 +136,10 @@
           const prefix=r.originalText.slice(0,utf16Start);
           span={start:Array.from(prefix).length,end:Array.from(prefix).length+Array.from(source).length};
         }
-        const fact=Model.createFact({category,origin:'user_edit',field,value,sourceText:category==='explicit'?source:'',sourceSpan:span,status:category==='explicit'?'confirmed':'needs_review'});
-        r.facts.push(fact);r.updatedAt=new Date().toISOString();
+        const fact=Model.createFact({category,origin:category==='explicit'?'user_edit':'user_edit',field,value:value||null,sourceText:category==='explicit'?source:'',sourceSpan:span,status:category==='explicit'?'confirmed':'needs_review'});
+        r.facts.push(fact);
+        if(category==='unresolved')Model.addUnresolved(r,{factId:fact.id,targetPath:field,question,options});
+        r.updatedAt=new Date().toISOString();
         try{Store.saveRecord(r);refresh();}catch(e){alert('保存できませんでした：'+e.message);}
       };
     }
