@@ -23,13 +23,14 @@
     nav.innerHTML = [
       '<button type="button" data-workspace="table" class="on" aria-pressed="true">▦ 表・分析</button>',
       '<button type="button" data-workspace="official" aria-pressed="false">🏛 公的データ</button>',
-      '<button type="button" data-workspace="news" aria-pressed="false">🌐 ニュース</button>'
+      '<button type="button" data-workspace="news" aria-pressed="false">🌐 ニュース</button>',
+      '<button type="button" data-workspace="music" aria-pressed="false">♫ 音楽研究</button>'
     ].join('');
 
     const host = document.createElement('div');
     host.id = 'tp-workspaces';
     const panes = {};
-    [['table','tp-workspace-table'],['official','tp-workspace-official'],['news','tp-workspace-news']].forEach(([key,id]) => {
+    [['table','tp-workspace-table'],['official','tp-workspace-official'],['news','tp-workspace-news'],['music','tp-workspace-music']].forEach(([key,id]) => {
       const pane = document.createElement('section');
       pane.id = id;
       pane.className = 'tp-workspace';
