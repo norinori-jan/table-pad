@@ -74,6 +74,7 @@ test('music research workspace, unresolved resolution, design mapping and compar
   assert.equal(await page.locator('#mpr-nav [data-page="ai"]').getAttribute('aria-current'),'true');
   assert.equal(await page.locator('#mpr-content .panel h3').filter({hasText:'AI解析接続'}).count(),1);
   await page.fill('#mpr-ai-url','https://worker.example/analyze');
+  await page.fill('#mpr-ai-token','ephemeral-test-token');
   await page.click('#mpr-ai-run');
   await page.waitForSelector('[data-approve="0"]');
   const candidateBefore=await page.evaluate(()=>JSON.parse(localStorage.getItem('tp_music_prompt_research_v1')));
@@ -92,6 +93,9 @@ test('music research workspace, unresolved resolution, design mapping and compar
   await page.click('#tp-workspace-nav [data-workspace="table"]');
   await page.click('#tp-workspace-nav [data-workspace="music"]');
   await page.waitForSelector('#mpr-ai-run');
+  await page.click('#mpr-nav [data-page="ai"]');
+  assert.equal(await page.locator('#mpr-ai-token').inputValue(),'');
+
   assert.equal(await page.locator('#mpr-nav [data-page="ai"]').getAttribute('aria-current'),'true');
   await page.click('#mpr-nav [data-page="review"]');
   assert.equal(await page.locator('#mpr-nav [data-page="review"]').getAttribute('aria-current'),'true');

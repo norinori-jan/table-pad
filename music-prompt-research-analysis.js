@@ -57,8 +57,22 @@ function setFactStatus(record,factId,status,approvedBy){
  const fact=record.facts.find(f=>f.id===factId);if(!fact)throw new Error('FACT_NOT_FOUND');
  if(status==='confirmed'&&fact.category!=='explicit'&&approvedBy!=='user')throw new Error('USER_APPROVAL_REQUIRED');
  if(status==='confirmed'&&fact.category==='unresolved')throw new Error('UNRESOLVED_FACT_CANNOT_BE_CONFIRMED');
- fact.status=status;if(status==='confirmed'&&fact.category!=='explicit')fact.evidence={userApproved:true,approvedAt:new Date().toISOString(),approvedBy:'user'};if(status==='confirmed'&&fact.field&&fact.field.startsWith('design.'))applyFactToDesign(record,fact);
+ fact.status=status;
+ if(status==='confirmed'&&fact.category!=='explicit')fact.evidence={userApproved:true,approvedAt:new Date().toISOString(),approvedBy:'user'};
+ if(status==='confirmed'&&fact.field&&fact.field.startsWith('design.'))applyFactToDesign(record,fact);
+ else syncDesignFactStatus(record.design,fact.id,status);
+
  record.updatedAt=new Date().toISOString();return fact;
+}
+function syncDesignFactStatus(node,factId,status){
+ if(!node||typeof node!=='object')return;
+ if(Array.isArray(node)){node.forEach(item=>syncDesignFactStatus(item,factId,status));return;}
+ if(node.factId===factId||node.presenceFactId===factId||node.existenceFactId===factId){
+  if(node.factId===factId)node.status=status;
+  if(node.presenceFactId===factId)node.presenceStatus=status;
+  if(node.existenceFactId===factId)node.existenceStatus=status;
+ }
+ Object.keys(node).forEach(key=>syncDesignFactStatus(node[key],factId,status));
 }
 function setDesignValue(record,path,value,factId){
  if(typeof path!=='string'||!path.startsWith('design.'))return false;

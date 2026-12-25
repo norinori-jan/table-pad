@@ -166,3 +166,13 @@ test('explicit instrument presence uses existenceFactId',()=>{
  assert.equal(r.design.instruments[0].presenceFactId,undefined);
  assert.equal(require('../music-prompt-research-validator.js').validateRecord(r).valid,true);
 });
+
+test('rejecting an AI instrument presence fact updates the design reference status',()=>{
+ const r=record(),run=r.analysisRuns[0];
+ const c=Analysis.createCandidate({facts:[{id:'f_presence',category:'interpretation',field:'design.instruments.instrument_accordion',value:{name:'アコーディオン',attributes:{},roles:[],relationships:[]}}]},run,r,Model);
+ const fact=Analysis.approveFact(r,c,'f_presence',Model);
+ Analysis.setFactStatus(r,fact.id,'confirmed','user');
+ Analysis.setFactStatus(r,fact.id,'rejected','user');
+ assert.equal(r.design.instruments[0].presenceStatus,'rejected');
+ assert.equal(require('../music-prompt-research-validator.js').validateRecord(r).valid,true);
+});

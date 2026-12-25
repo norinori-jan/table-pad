@@ -142,6 +142,7 @@
       design.instruments.forEach((instrument, i) => {
         if (!isObject(instrument)) return;
         if (instrument.existenceFactId) checkFactRef(instrument.existenceFactId, 'design.instruments[' + i + '].existenceFactId', ['explicit']);
+        if (instrument.existenceStatus != null && !['confirmed','needs_review','rejected'].includes(instrument.existenceStatus)) errors.push('design.instruments[' + i + '].existenceStatus: invalid');
         if (instrument.presenceFactId) {
           checkFactRef(instrument.presenceFactId, 'design.instruments[' + i + '].presenceFactId');
           const presenceFact = facts.find(f => f && f.id === instrument.presenceFactId);

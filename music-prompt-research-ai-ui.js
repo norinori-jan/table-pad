@@ -70,6 +70,14 @@ function boot(){
  window.__mprSelectedId=window.__mprSelectedId||null;
  const observer=new MutationObserver(()=>{if(root.style.display!=='none'&&b.getAttribute('aria-current')==='true')render();});
  observer.observe(root,{attributes:true,attributeFilter:['style']});
+ window.addEventListener('tablepad:workspacechange',event=>{
+  if(event.detail&&event.detail.workspace!=='music'){
+   connection.token='';
+   const tokenInput=content.querySelector('#mpr-ai-token');
+   if(tokenInput)tokenInput.value='';
+  }
+ });
+
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot,{once:true});else boot();
 })();
