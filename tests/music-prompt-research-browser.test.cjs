@@ -40,6 +40,36 @@ test('music research workspace, unresolved resolution, design mapping and compar
    const r=JSON.parse(raw).records[0];
    return r.unresolved[0]&&r.unresolved[0].status==='resolved'&&r.design.timeline.repeatPolicy&&r.design.timeline.repeatPolicy.value==='whole-12-bars';
   });
+  await page.route('https://worker.example/analyze', route => route.fulfill({
+   status:200,contentType:'application/json',
+   body:JSON.stringify({summary:'Mock analysis',facts:[{id:'candidate_genre_1',category:'interpretation',field:'design.basic.genre',value:'folk',confidence:'high'}]})
+  }));
+  await page.click('#mpr-nav [data-page="ai"]');
+  await page.waitForSelector('#mpr-ai-run');
+  assert.equal(await page.locator('#mpr-nav [data-page="ai"]').getAttribute('aria-current'),'true');
+  assert.equal(await page.locator('#mpr-content .panel h3').filter({hasText:'AI解析接続'}).count(),1);
+  await page.fill('#mpr-ai-url','https://worker.example/analyze');
+  await page.click('#mpr-ai-run');
+  await page.waitForSelector('[data-approve="0"]');
+  const candidateBefore=await page.evaluate(()=>JSON.parse(localStorage.getItem('tp_music_prompt_research_v1')));
+  assert.equal(candidateBefore.analysisCandidates.length,1);
+  assert.equal(candidateBefore.analysisCandidates[0].facts[0].category,'interpretation');
+  await page.click('[data-approve="0"]');
+  page.once('dialog',dialog=>dialog.accept());
+  await page.waitForFunction(()=>{
+   const data=JSON.parse(localStorage.getItem('tp_music_prompt_research_v1'));
+   const candidate=data.analysisCandidates[0],record=data.records[0];
+   return candidate.approvedFacts&&candidate.approvedFacts.length===1&&record.facts.some(f=>f.id===candidate.approvedFacts[0].factId&&f.status==='needs_review');
+  });
+  const accepted=await page.evaluate(()=>JSON.parse(localStorage.getItem('tp_music_prompt_research_v1')));
+  assert.notEqual(accepted.analysisCandidates[0].approvedFacts[0].candidateFactId,accepted.analysisCandidates[0].approvedFacts[0].factId);
+  assert.equal(await page.locator('[data-approve="0"]').count(),0);
+  await page.click('#tp-workspace-nav [data-workspace="table"]');
+  await page.click('#tp-workspace-nav [data-workspace="music"]');
+  await page.waitForSelector('#mpr-ai-run');
+  assert.equal(await page.locator('#mpr-nav [data-page="ai"]').getAttribute('aria-current'),'true');
+  await page.click('#mpr-nav [data-page="review"]');
+  assert.equal(await page.locator('#mpr-nav [data-page="review"]').getAttribute('aria-current'),'true');
   await page.click('#mpr-nav [data-page="compare"]');
   await page.waitForSelector('#mpr-ob-save');
   assert.equal(await page.locator('#mpr-ob-save').isDisabled(),false);
