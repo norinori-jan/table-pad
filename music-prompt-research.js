@@ -67,7 +67,7 @@
         <div class="panel"><h3>研究レコード</h3><p class="muted">原文を保持し、根拠と設計を分けて記録します。</p><button class="primary" id="mpr-new">＋ 新しい研究</button></div>
         <div class="panel">${all.length ? all.map(r=>`<div class="item"><b>${esc(r.title)}</b><div class="muted">${esc(r.musicType && r.musicType.value || '曲種未判定')} ・ 更新 ${esc(r.updatedAt.slice(0,10))} ・ 根拠 ${r.facts.length}件 ・ 未確定 ${r.unresolved.length}件</div><p class="muted">${esc(r.originalText.slice(0,140))}</p><div class="actions"><button data-open="${esc(r.recordId)}">開く</button><button data-export="${esc(r.recordId)}">JSON出力</button><button class="danger" data-delete="${esc(r.recordId)}">削除</button></div></div>`).join('') : '<p class="muted">研究レコードはまだありません。</p>'}</div>`;
       content.querySelector('#mpr-new').onclick = ()=>{page='analysis';draft='';refresh();};
-      content.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>{selectedId=b.dataset.open;page='review';refresh();});
+      content.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>{selectedId=b.dataset.open;window.__mprSelectedId=selectedId;page='review';refresh();});
       content.querySelectorAll('[data-export]').forEach(b=>b.onclick=()=>download(b.dataset.export));
       content.querySelectorAll('[data-delete]').forEach(b=>b.onclick=()=>{if(confirm('この研究レコードを削除しますか？')){Store.deleteRecord(b.dataset.delete);if(selectedId===b.dataset.delete)selectedId=null;refresh();}});
     }
@@ -88,7 +88,7 @@
         const record=Model.createRecord({title:content.querySelector('#mpr-title').value.trim()||text.trim().split(/\n/)[0].slice(0,60),originalText:text});
         const result=window.MusicPromptResearchValidator.validateRecord(record);
         if(!result.valid){alert(result.errors.join('\n'));return;}
-        Store.saveRecord(record);selectedId=record.recordId;draft='';page='review';refresh();
+        Store.saveRecord(record);selectedId=record.recordId;window.__mprSelectedId=selectedId;draft='';page='review';refresh();
       };
     }
     function renderReview() {
