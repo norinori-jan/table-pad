@@ -214,13 +214,34 @@
           if (!isObject(fact)) { errors.push(p + '.facts[' + j + ']: must be an object'); return; }
           if (!CATEGORIES.includes(fact.category)) errors.push(p + '.facts[' + j + '].category: invalid');
           if (fact.category === 'explicit') errors.push(p + '.facts[' + j + ']: candidate cannot create explicit facts');
+          if (typeof fact.id !== 'string' || !fact.id.trim()) errors.push(p + '.facts[' + j + '].id: required');
           if (typeof fact.field !== 'string' || !fact.field) errors.push(p + '.facts[' + j + '].field: required');
+          if (fact.sourceSpan != null) {
+            const points = Array.from(record && typeof record.originalText === 'string' ? record.originalText : '');
+            const span = fact.sourceSpan;
+            if (!span || !Number.isInteger(span.start) || !Number.isInteger(span.end) ||
+                span.start < 0 || span.end < span.start || span.end > points.length) {
+              errors.push(p + '.facts[' + j + '].sourceSpan: invalid Unicode code-point range');
+            } else if (points.slice(span.start, span.end).join('') !== String(fact.sourceText || '')) {
+              errors.push(p + '.facts[' + j + '].sourceText: does not match original prompt');
+            }
+          }
+          if (fact.category === 'suggestion' && fact.sourceSpan != null) errors.push(p + '.facts[' + j + '].sourceSpan: suggestion cannot claim prompt evidence');
         });
         (Array.isArray(item.approvedFactIds) ? item.approvedFactIds : []).forEach(id => {
           if (!candidateFactIds.has(id)) errors.push(p + '.approvedFactIds: unknown candidate fact (' + id + ')');
         });
       }
+      if (item.sourceTextHash && record && item.sourceTextHash !== record.originalTextHash) errors.push(p + '.sourceTextHash: does not match record originalTextHash');
+      if (item.approvedFactIds != null && !Array.isArray(item.approvedFactIds)) errors.push(p + '.approvedFactIds: must be an array');
+      (Array.isArray(item.approvedFactIds) ? item.approvedFactIds : []).forEach(id => {
+        const imported = record && record.facts.find(f => f && f.id === id);
+        if (!imported || imported.origin !== 'ai_analysis' || imported.analysisRunId !== item.analysisRunId) {
+          errors.push(p + '.approvedFactIds: must reference an imported AI fact from this analysis run (' + id + ')');
+        }
+      });
       if (item.designPatch != null && !isObject(item.designPatch)) errors.push(p + '.designPatch: must be an object');
+      if (item.designPatch && Object.keys(item.designPatch).length) errors.push(p + '.designPatch: direct patches are unsupported; use individually reviewed facts');
     });
     return { valid: errors.length === 0, errors, warnings: [] };
   }
