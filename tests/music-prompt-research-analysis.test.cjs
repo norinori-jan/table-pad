@@ -99,3 +99,12 @@ test('envelope rejects AI candidate source hash mismatch and unsupported direct 
  assert.ok(result.errors.some(e=>e.includes('sourceTextHash')));
  assert.ok(result.errors.some(e=>e.includes('direct patches are unsupported')));
 });
+
+test('approved candidate fact keeps a distinct ID from the imported record fact',()=>{
+ const r=record(),run=r.analysisRuns[0];
+ const c=Analysis.createCandidate({facts:[{id:'candidate_fact_1',category:'interpretation',field:'genre',value:'folk'}]},run,r,Model);
+ const imported=Analysis.approveFact(r,c,'candidate_fact_1',Model);
+ assert.notEqual(imported.id,'candidate_fact_1');
+ assert.deepEqual(c.approvedFacts[0],{candidateFactId:'candidate_fact_1',factId:imported.id,approvedAt:c.approvedFacts[0].approvedAt});
+ assert.deepEqual(c.approvedFactIds,[imported.id]);
+});
