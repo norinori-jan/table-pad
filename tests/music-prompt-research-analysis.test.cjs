@@ -70,3 +70,32 @@ test('confirmed AI fact maps design only after explicit user approval',()=>{
  assert.equal(r.design.basic.genre.value,'folk');
  assert.equal(r.design.basic.genre.factId,fact.id);
 });
+
+test('envelope rejects AI candidate facts without IDs and invalid source spans',()=>{
+ const r=record();
+ const envelope=Model.createEnvelope([r]);
+ envelope.analysisCandidates=[{
+  candidateId:'candidate_1',recordId:r.recordId,analysisRunId:'analysis_1',
+  sourceTextHash:r.originalTextHash,status:'needs_review',
+  facts:[{category:'interpretation',field:'design.basic.genre',value:'folk',sourceText:'wrong',sourceSpan:{start:4,end:10}}],
+  approvedFactIds:[]
+ }];
+ const result=require('../music-prompt-research-validator.js').validateEnvelope(envelope);
+ assert.equal(result.valid,false);
+ assert.ok(result.errors.some(e=>e.includes('.id: required')));
+ assert.ok(result.errors.some(e=>e.includes('sourceText: does not match original prompt')));
+});
+test('envelope rejects AI candidate source hash mismatch and unsupported direct design patches',()=>{
+ const r=record();
+ const envelope=Model.createEnvelope([r]);
+ envelope.analysisCandidates=[{
+  candidateId:'candidate_2',recordId:r.recordId,analysisRunId:'analysis_1',
+  sourceTextHash:'fnv1a32:00000000',status:'needs_review',
+  facts:[{id:'f1',category:'interpretation',field:'design.basic.genre',value:'folk'}],
+  approvedFactIds:[],designPatch:{theory:{tempoBpm:120}}
+ }];
+ const result=require('../music-prompt-research-validator.js').validateEnvelope(envelope);
+ assert.equal(result.valid,false);
+ assert.ok(result.errors.some(e=>e.includes('sourceTextHash')));
+ assert.ok(result.errors.some(e=>e.includes('direct patches are unsupported')));
+});
