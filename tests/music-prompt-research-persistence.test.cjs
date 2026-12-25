@@ -10,7 +10,7 @@ test('candidate and observation persist separately from research records',()=>{
  const storage=memory(),store=Store.create({storage});
  const r=Model.createRecord({originalText:'quiet folk song'});
  store.saveRecord(r);
- const run={analysisRunId:'run_1',status:'received'};
+ const run={analysisRunId:'run_1',status:'received'};r.analysisRuns.push(run);
  const candidate=Analysis.createCandidate({facts:[{id:'ai_fact',category:'interpretation',field:'genre',value:'folk'}]},run,r);
  store.saveCandidate(candidate);
  const observation=Analysis.createObservation({recordId:r.recordId,service:'Gemini',listeningEvaluation:'soft piano'});
