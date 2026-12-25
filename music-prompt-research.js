@@ -9,8 +9,7 @@
     const Store = window.MusicPromptResearchStore.create();
     const style = document.createElement('style');
     style.textContent = `
-      #mpr-launch{margin-left:4px;border:1px solid #4A9EFF;background:#202a3a;color:#eef1f7;border-radius:9px;padding:8px 11px;font:600 13px -apple-system,BlinkMacSystemFont,"Hiragino Sans",sans-serif}
-      #mpr-root{position:fixed;inset:0;z-index:10000;background:#0f1117;color:#eef1f7;display:none;overflow:auto;font:15px -apple-system,BlinkMacSystemFont,"Hiragino Sans",sans-serif}
+      #mpr-root{position:relative;inset:auto;z-index:auto;width:100%;min-height:70vh;background:#0f1117;color:#eef1f7;display:none;overflow:auto;font:15px -apple-system,BlinkMacSystemFont,\"Hiragino Sans\",sans-serif}
       #mpr-root *{box-sizing:border-box}#mpr-root button,#mpr-root input,#mpr-root textarea,#mpr-root select{font:inherit}
       #mpr-root button{background:#222735;color:#eef1f7;border:1px solid #39445b;border-radius:9px;padding:9px 12px;min-height:40px}
       #mpr-root button.primary{background:#2769ad;border-color:#4A9EFF}#mpr-root button.danger{color:#ff8888}
@@ -29,10 +28,6 @@
       @media(min-width:700px){#mpr-root .two{display:grid;grid-template-columns:1fr 1fr;gap:12px}}
     `;
     document.head.appendChild(style);
-    const launch = document.createElement('button');
-    launch.id = 'mpr-launch'; launch.type = 'button'; launch.textContent = '♫ 音楽研究';
-    const header = document.querySelector('header');
-    (header || document.body).appendChild(launch);
     const root = document.createElement('section');
     root.id = 'mpr-root';
     root.innerHTML = `
@@ -46,7 +41,9 @@
         </nav>
         <main id="mpr-content"></main>
       </div>`;
-    document.body.appendChild(root);
+    const musicPane = document.getElementById('tp-workspace-music');
+    if (!musicPane) return;
+    musicPane.appendChild(root);
     let selectedId = null, page = 'library', draft = '';
     const content = root.querySelector('#mpr-content');
     const esc = value => String(value == null ? '' : value).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -168,8 +165,16 @@
     }
     function downloadAll(){saveFile('music-prompt-research-backup.json',Store.exportJSON());}
     function saveFile(name,text){const blob=new Blob([text],{type:'application/json;charset=utf-8'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
-    launch.onclick=()=>{root.style.display='block';document.body.style.overflow='hidden';page='library';refresh();};
-    root.querySelector('#mpr-close').onclick=()=>{root.style.display='none';document.body.style.overflow='';};
+    root.style.display = musicPane.hidden ? 'none' : 'block';
+    window.addEventListener('tablepad:workspacechange', event => {
+      const active = event.detail && event.detail.workspace === 'music';
+      root.style.display = active ? 'block' : 'none';
+      if (active) { page = 'library'; refresh(); }
+    });
+    root.querySelector('#mpr-close').onclick=()=>{
+      const tableButton=document.querySelector('#tp-workspace-nav [data-workspace="table"]');
+      if(tableButton)tableButton.click();
+    };
     root.querySelector('#mpr-nav').onclick=e=>{const b=e.target.closest('button[data-page]');if(b){page=b.dataset.page;refresh();}};
     refresh();
   }
