@@ -34,7 +34,7 @@ function createCandidate(payload,run,record,Model){
   seen.add(id);
   return Object.assign({},clone(fact),{id});
  });
- return {candidateId:'candidate_'+Date.now().toString(36)+Math.random().toString(36).slice(2,8),recordId:record.recordId,analysisRunId:run.analysisRunId,createdAt:new Date().toISOString(),status:'needs_review',facts,approvedFactIds:[],designPatch:clone(payload.designPatch||{}),summary:String(payload.summary||''),sourceTextHash:record.originalTextHash};
+ return {candidateId:'candidate_'+Date.now().toString(36)+Math.random().toString(36).slice(2,8),recordId:record.recordId,analysisRunId:run.analysisRunId,createdAt:new Date().toISOString(),status:'needs_review',facts,approvedFacts:[],approvedFactIds:[],designPatch:clone(payload.designPatch||{}),summary:String(payload.summary||''),sourceTextHash:record.originalTextHash};
 }
 function approveFact(record,candidate,factId,Model){
  const fact=candidate.facts.find(f=>f.id===factId);if(!fact)throw new Error('CANDIDATE_FACT_NOT_FOUND');
