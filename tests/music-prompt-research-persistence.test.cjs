@@ -42,3 +42,10 @@ test('envelope validates observations and candidates against parent records and 
  const broken=JSON.parse(JSON.stringify(envelope));broken.analysisCandidates[0].recordId='missing';
  assert.equal(Validator.validateEnvelope(broken).valid,false);
 });
+
+test('observation save rejects missing schema, required fields, and non-string values',()=>{
+ const storage=memory(),store=Store.create({storage});
+ const r=Model.createRecord({originalText:'prompt'});store.saveRecord(r);
+ assert.throws(()=>store.saveObservation({observationId:'o1',recordId:r.recordId,service:'Suno',observedAt:new Date().toISOString()}),/INVALID_OBSERVATION/);
+ assert.throws(()=>store.saveObservation({observationSchemaVersion:'music-prompt-observation-v1',observationId:'o2',recordId:r.recordId,service:'Suno',observedAt:new Date().toISOString(),chordsObservation:42}),/INVALID_OBSERVATION/);
+});
