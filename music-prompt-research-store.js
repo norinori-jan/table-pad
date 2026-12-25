@@ -79,6 +79,8 @@
         const before = next.records.length;
         next.records = next.records.filter(record => record.recordId !== recordId);
         if (next.records.length === before) return { deleted: false };
+        next.generationObservations = (next.generationObservations || []).filter(item => item.recordId !== recordId);
+        next.analysisCandidates = (next.analysisCandidates || []).filter(item => item.recordId !== recordId);
         next.updatedAt = new Date().toISOString();
         write(next);
         return { deleted: true };
@@ -104,6 +106,18 @@
           incoming.records.forEach(record => {
             if (existing.has(record.recordId)) throw new Error('DUPLICATE_RECORD_ID');
             next.records.push(record);
+          });
+          ['generationObservations','analysisCandidates'].forEach(key => {
+            const currentItems = Array.isArray(next[key]) ? next[key] : [];
+            const incomingItems = Array.isArray(incoming[key]) ? incoming[key] : [];
+            const ids = new Set(currentItems.map(item => key === 'generationObservations' ? item.observationId : item.candidateId));
+            incomingItems.forEach(item => {
+              const id = key === 'generationObservations' ? item.observationId : item.candidateId;
+              if (ids.has(id)) throw new Error('DUPLICATE_' + (key === 'generationObservations' ? 'OBSERVATION' : 'CANDIDATE') + '_ID');
+              currentItems.push(item);
+              ids.add(id);
+            });
+            next[key] = currentItems;
           });
         }
         next.updatedAt = new Date().toISOString();
