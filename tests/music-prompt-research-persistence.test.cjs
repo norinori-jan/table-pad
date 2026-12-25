@@ -11,7 +11,7 @@ test('candidate and observation persist separately from research records',()=>{
  const r=Model.createRecord({originalText:'quiet folk song'});
  store.saveRecord(r);
  const run={analysisRunId:'run_1',status:'received'};r.analysisRuns.push(run);store.saveRecord(r);
- const candidate=Analysis.createCandidate({facts:[{id:'ai_fact',category:'interpretation',field:'genre',value:'folk'}]},run,r);
+ const candidate=Analysis.createCandidate({facts:[{id:'ai_fact',category:'interpretation',field:'genre',value:'folk'}]},run,r,Model);
  store.saveCandidate(candidate);
  const observation=Analysis.createObservation({recordId:r.recordId,service:'Gemini',listeningEvaluation:'soft piano'});
  store.saveObservation(observation);
@@ -36,7 +36,7 @@ test('envelope validates observations and candidates against parent records and 
  const r=Model.createRecord({originalText:'blues'});
  r.analysisRuns.push({analysisRunId:'run_valid',status:'received'});
  const observation=Analysis.createObservation({recordId:r.recordId,service:'Suno'});
- const candidate=Analysis.createCandidate({facts:[{id:'candidate_fact',category:'interpretation',field:'genre',value:'blues'}]},{analysisRunId:'run_valid'},r);
+ const candidate=Analysis.createCandidate({facts:[{id:'candidate_fact',category:'interpretation',field:'genre',value:'blues'}]},{analysisRunId:'run_valid'},r,Model);
  const envelope=Model.createEnvelope([r]);envelope.generationObservations.push(observation);envelope.analysisCandidates.push(candidate);
  assert.equal(Validator.validateEnvelope(envelope).valid,true);
  const broken=JSON.parse(JSON.stringify(envelope));broken.analysisCandidates[0].recordId='missing';
