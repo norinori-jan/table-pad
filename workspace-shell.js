@@ -58,17 +58,17 @@
     function moveKnown(root) {
       if (!root || root === nav || root === host || root === header) return;
       if (root.id && GOV_IDS.includes(root.id)) {
-        panes.official.appendChild(root);
+        if (root.parentElement !== panes.official) panes.official.appendChild(root);
         root.classList.add('tp-workspace-item');
         return;
       }
       if (root.id && NEWS_IDS.includes(root.id)) {
-        panes.news.appendChild(root);
+        if (root.parentElement !== panes.news) panes.news.appendChild(root);
         root.classList.add('tp-workspace-item');
         return;
       }
       if (root.id && TABLE_IDS.includes(root.id)) {
-        panes.table.appendChild(root);
+        if (root.parentElement !== panes.table) panes.table.appendChild(root);
         return;
       }
       if (root.nodeType === 1 && root.matches('main, #app')) {
