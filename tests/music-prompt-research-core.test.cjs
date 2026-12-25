@@ -85,3 +85,29 @@ test('invalid import is rejected before restore', () => {
   assert.throws(() => store.restore('{"storageVersion":9,"records":[]}', 'replace'), /INVALID_IMPORT/);
   assert.equal(data.has(Store.KEY), false);
 });
+
+test('envelope rejects candidate evidence text without a source span', () => {
+  const record = Model.createRecord({ originalText: 'A😀B folk' });
+  record.analysisRuns.push({ analysisRunId: 'run_evidence', status: 'received' });
+  const envelope = Model.createEnvelope([record]);
+  envelope.analysisCandidates.push({
+    candidateId: 'candidate_unspanned_quote',
+    recordId: record.recordId,
+    analysisRunId: 'run_evidence',
+    status: 'needs_review',
+    facts: [{
+      id: 'fact_unspanned_quote',
+      category: 'interpretation',
+      field: 'design.basic.genre',
+      value: 'folk',
+      sourceText: 'A😀B',
+      sourceSpan: null
+    }],
+    approvedFacts: [],
+    approvedFactIds: [],
+    designPatch: {}
+  });
+  const result = Validator.validateEnvelope(envelope);
+  assert.equal(result.valid, false);
+  assert.ok(result.errors.some(error => error.includes('sourceText requires sourceSpan')));
+});
