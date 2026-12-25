@@ -1,0 +1,51 @@
+'use strict';
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const Model=require('../music-prompt-research-model.js');
+const Analysis=require('../music-prompt-research-analysis.js');
+
+function record(){
+ const originalText='A😀B 68 BPM';
+ const r=Model.createRecord({originalText});
+ r.analysisRuns.push({analysisRunId:'analysis_1',status:'received'});
+ return r;
+}
+test('candidate rejects invalid explicit source span',()=>{
+ const r=record();
+ const result=Analysis.validateCandidate({facts:[{id:'f1',category:'explicit',field:'tempo',value:68,sourceText:'68 BPM',sourceSpan:{start:2,end:8}}]},r);
+ assert.equal(result.valid,false);
+});
+test('candidate requires explicit evidence to match original prompt',()=>{
+ const r=record();
+ const result=Analysis.validateCandidate({facts:[{id:'f1',category:'explicit',field:'tempo',value:68,sourceText:'wrong',sourceSpan:{start:4,end:10}}]},r);
+ assert.equal(result.valid,false);
+});
+test('candidate keeps AI suggestions pending review',()=>{
+ const r=record(),run=r.analysisRuns[0];
+ const c=Analysis.createCandidate({facts:[{id:'f_ai',category:'interpretation',field:'genre',value:'folk'}]},run,r);
+ assert.equal(c.status,'needs_review');
+ const f=Analysis.approveFact(r,c,'f_ai',Model);
+ assert.equal(f.status,'needs_review');
+ assert.equal(f.origin,'ai');
+});
+test('AI fact can only be confirmed with explicit user approval',()=>{
+ const r=record(),run=r.analysisRuns[0];
+ const c=Analysis.createCandidate({facts:[{id:'f_ai',category:'suggestion',field:'mood',value:'nostalgic'}]},run,r);
+ Analysis.approveFact(r,c,'f_ai',Model);
+ assert.throws(()=>Analysis.setFactStatus(r,'f_ai','confirmed'),/USER_APPROVAL_REQUIRED/);
+ Analysis.setFactStatus(r,'f_ai','confirmed','user');
+ assert.equal(r.facts.find(f=>f.id==='f_ai').evidence.userApproved,true);
+});
+test('candidate cannot be approved after source prompt hash changes',()=>{
+ const r=record(),run=r.analysisRuns[0];
+ const c=Analysis.createCandidate({facts:[{id:'f_ai',category:'interpretation',field:'genre',value:'folk'}]},run,r);
+ r.originalText+=' changed';
+ assert.throws(()=>Analysis.approveFact(r,c,'f_ai',Model),/SOURCE_TEXT_CHANGED/);
+});
+test('generation observation is separate from analysis run',()=>{
+ const o=Analysis.createObservation({recordId:'mpr1',service:'Suno',generationUrl:'https://suno.com/song/example',listeningEvaluation:'quiet vocal'});
+ assert.equal(o.service,'Suno');
+ assert.equal(o.listeningEvaluation,'quiet vocal');
+ assert.ok(o.observationId);
+ assert.equal(o.analysisRunId,undefined);
+});
