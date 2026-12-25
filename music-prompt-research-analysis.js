@@ -86,7 +86,7 @@ function resolveUnresolved(record,unresolvedId,answer,Model){
  return fact;
 }
 function createObservation(input){
- input=input||{};return {observationSchemaVersion:'music-prompt-observation-v1',observationId:'obs_'+Date.now().toString(36)+Math.random().toString(36).slice(2,8),recordId:input.recordId||null,service:input.service||'unknown',generationId:input.generationId||null,generationUrl:input.generationUrl||null,observedAt:input.observedAt||new Date().toISOString(),title:input.title||'',lyricsObservation:input.lyricsObservation||'',melodyObservation:input.melodyObservation||'',chorusObservation:input.chorusObservation||'',rhythmObservation:input.rhythmObservation||'',instrumentObservation:input.instrumentObservation||'',listeningEvaluation:input.listeningEvaluation||'',notes:input.notes||''};
+ input=input||{};return {observationSchemaVersion:'music-prompt-observation-v1',observationId:'obs_'+Date.now().toString(36)+Math.random().toString(36).slice(2,8),recordId:input.recordId||null,service:input.service||'unknown',generationId:input.generationId||null,generationUrl:input.generationUrl||null,observedAt:input.observedAt||new Date().toISOString(),title:input.title||'',lyricsObservation:input.lyricsObservation||'',melodyObservation:input.melodyObservation||'',chorusObservation:input.chorusObservation||'',chordsObservation:input.chordsObservation||'',rhythmObservation:input.rhythmObservation||'',instrumentObservation:input.instrumentObservation||'',listeningEvaluation:input.listeningEvaluation||'',notes:input.notes||''};
 }
 return {validateCandidate,createCandidate,approveFact,setFactStatus,setDesignValue,applyFactToDesign,resolveUnresolved,createObservation};
 });
