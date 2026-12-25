@@ -46,10 +46,10 @@ function setFactStatus(record,factId,status,approvedBy){
 function setDesignValue(record,path,value,factId){
  if(typeof path!=='string'||!path.startsWith('design.'))return false;
  const parts=path.slice(7).split('.');
- if(!parts.length||parts.some(p=>!p||p==='__proto__'||p==='prototype'||p==='constructor'||!/^([A-Za-z_$][\\w$]*|\\d+)$/.test(p)))throw new Error('INVALID_DESIGN_PATH');
+ if(!parts.length||parts.some(p=>!p||p==='__proto__'||p==='prototype'||p==='constructor'||!/^([A-Za-z_$][A-Za-z0-9_$]*|[0-9]+)$/.test(p)))throw new Error('INVALID_DESIGN_PATH');
  let node=record.design;
  for(let i=0;i<parts.length-1;i++){
-  const key=parts[i];if(node[key]==null)node[key]=/^\\d+$/.test(parts[i+1])?[]:{};
+  const key=parts[i];if(node[key]==null)node[key]=/^[0-9]+$/.test(parts[i+1])?[]:{};
   if(typeof node[key]!=='object'||node[key]===null)throw new Error('DESIGN_PATH_CONFLICT');
   node=node[key];
  }
