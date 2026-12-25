@@ -29,7 +29,7 @@ function boot(){
    const result=await adapter.analyze(r.originalText,{recordId:r.recordId});
    const run={analysisRunId:Model.id('analysis'),provider:'configured_endpoint',startedAt:result.startedAt,finishedAt:result.finishedAt,status:'received',model:null,requestHash:r.originalTextHash};
    r.analysisRuns.push(run);
-   const candidate=Analysis.createCandidate(result.payload,run,r);
+   const candidate=Analysis.createCandidate(result.payload,run,r,Model);
    candidates.unshift(candidate);store().saveRecord(r);store().saveCandidate(candidate);
    render();const s=content.querySelector('#mpr-ai-status');if(s)s.textContent='候補を受信しました。採用する項目だけ個別に承認してください。';
   }catch(e){status.textContent='解析失敗：'+e.message+(e.details?' / '+e.details.join('; '):'');}
