@@ -117,3 +117,20 @@ test('candidate rejects non-empty direct design patches before persistence',()=>
  assert.ok(checked.errors.some(e=>e.includes('direct patches are unsupported')));
  assert.throws(()=>Analysis.createCandidate(payload,run,r,Model),/INVALID_ANALYSIS_CANDIDATE/);
 });
+
+test('design paths create and update stable-ID array entries without string-key array properties',()=>{
+ const r=record();
+ Analysis.setDesignValue(r,'design.instruments.instrument_accordion',{name:'アコーディオン',attributes:{register:'mid'},roles:[],relationships:[]},'fact_instrument');
+ Analysis.setDesignValue(r,'design.instruments.instrument_accordion.attributes.register','low','fact_register');
+ Analysis.setDesignValue(r,'design.soundSources.sound_bell',{name:'鐘',sourceKind:{value:null,state:'unspecified'}},'fact_bell');
+ Analysis.setDesignValue(r,'design.timeline.sectionDefinitions.section_chorus',{name:'Chorus'},'fact_chorus');
+ assert.equal(r.design.instruments.length,1);
+ assert.equal(r.design.instruments[0].id,'instrument_accordion');
+ assert.equal(r.design.instruments[0].existenceFactId,'fact_instrument');
+ assert.equal(r.design.instruments[0].attributes.register.value,'low');
+ assert.equal(r.design.soundSources[0].id,'sound_bell');
+ assert.equal(r.design.soundSources[0].factId,'fact_bell');
+ assert.equal(r.design.timeline.sectionDefinitions[0].id,'section_chorus');
+ assert.equal(r.design.timeline.sectionDefinitions[0].name,'Chorus');
+ assert.equal(Object.keys(r.design.instruments).includes('instrument_accordion'),false);
+});

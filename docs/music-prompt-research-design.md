@@ -50,7 +50,7 @@
   "updatedAt": "ISO-8601",
   "title": "研究名",
   "originalText": "完全な原文",
-  "originalTextHash": "sha256:...",
+  "originalTextHash": "fnv1a32:...",
   "musicType": {
     "value": "song",
     "status": "confirmed",
@@ -198,8 +198,8 @@ AIが追加候補として提示した内容。原文にない値を含む。
   "adapterVersion": "unconfirmed",
   "promptTemplateVersion": "music-analysis-v1",
   "schemaVersion": "music-prompt-research-v2",
-  "inputHash": "sha256:...",
-  "outputHash": "sha256:...",
+  "inputHash": "fnv1a32:...",
+  "outputHash": "fnv1a32:...",
   "status": "succeeded",
   "factIds": ["fact_tempo"]
 }
@@ -909,7 +909,7 @@ MusicPromptResearchAIAdapter
   "schemaVersion": "music-prompt-research-v2",
   "recordId": "mpr_harusion",
   "originalText": "ハルシオン号の舟唄\n日本語の静かな明治時代風の船歌\n6/8拍子、68 BPM、短調\n男性リードと男性ユニゾン合唱\nアコーディオン、低音フィドル、船の軋み、鐘\n物語性と静かな感情の変化\n歌詞とIntro、Verse、Chorus、Outroの指定がある。",
-  "originalTextHash": "sha256:...",
+  "originalTextHash": "fnv1a32:...",
   "musicType": {
     "value": "song",
     "factId": "fact_music_type",
@@ -1416,7 +1416,7 @@ MusicPromptResearchAIAdapter
   "schemaVersion": "music-prompt-research-v2",
   "recordId": "mpr_twelve",
   "originalText": "インストゥルメンタルの12小節ブルース\n58 BPM\nアップライトピアノ、ブラシドラム、ウッドベース、ミュートトランペット\n最後の音を解決させない\n12小節目だけを繰り返すのか、12小節全体を繰り返すのかは未確定。",
-  "originalTextHash": "sha256:...",
+  "originalTextHash": "fnv1a32:...",
   "musicType": {
     "value": "instrumental",
     "factId": "fact_music_type",

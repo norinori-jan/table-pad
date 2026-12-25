@@ -47,6 +47,7 @@
         theory: { tempoBpm: null, timeSignature: null, tonality: null, chordProgression: [], rhythm: {}, melody: {} },
         instruments: [],
         instrumentRelations: [],
+        soundSources: [],
         environmentSounds: [],
         effectSounds: [],
         recordingTextures: [],

@@ -63,17 +63,59 @@ function setFactStatus(record,factId,status,approvedBy){
 function setDesignValue(record,path,value,factId){
  if(typeof path!=='string'||!path.startsWith('design.'))return false;
  const parts=path.slice(7).split('.');
- if(!parts.length||parts.some(p=>!p||p==='__proto__'||p==='prototype'||p==='constructor'||!/^([A-Za-z_$][A-Za-z0-9_$]*|[0-9]+)$/.test(p)))throw new Error('INVALID_DESIGN_PATH');
- let node=record.design;
+ const forbidden=new Set(['__proto__','prototype','constructor']);
+ if(!parts.length||parts.some(p=>!p||forbidden.has(p)||!/^([A-Za-z_$][A-Za-z0-9_$-]*|[0-9]+)$/.test(p)))throw new Error('INVALID_DESIGN_PATH');
+ const collections=new Set(['instruments','soundSources','sectionDefinitions','occurrences','roles','relationships','instrumentRelations','emotionArc','chordProgression','development','solos','phrases','storyTimeline','environmentSounds','effectSounds','recordingTextures']);
+ const identityFor=collection=>collection==='occurrences'?'occurrenceId':collection==='roles'?'roleId':collection==='relationships'?'relationshipId':'id';
+ let node=record.design,collection=null;
  for(let i=0;i<parts.length-1;i++){
-  const key=parts[i];if(node[key]==null)node[key]=/^[0-9]+$/.test(parts[i+1])?[]:{};
-  if(typeof node[key]!=='object'||node[key]===null)throw new Error('DESIGN_PATH_CONFLICT');
-  node=node[key];
+  const key=parts[i];
+  if(Array.isArray(node)){
+   if(/^\d+$/.test(key)){
+    const index=Number(key);
+    if(index>node.length)throw new Error('DESIGN_ARRAY_INDEX_OUT_OF_RANGE');
+    if(node[index]==null)node[index]={};
+    node=node[index];collection=null;
+   }else{
+    const idKey=identityFor(collection),found=node.find(item=>item&&item[idKey]===key);
+    if(found)node=found;
+    else{const item={[idKey]:key};node.push(item);node=item;}
+    collection=null;
+   }
+  }else{
+   if(node[key]==null)node[key]=collections.has(key)?[]:{};
+   if(typeof node[key]!=='object'||node[key]===null)throw new Error('DESIGN_PATH_CONFLICT');
+   collection=Array.isArray(node[key])?key:null;
+   node=node[key];
+  }
  }
- const key=parts[parts.length-1],existing=node[key];
+ const last=parts[parts.length-1];
+ if(Array.isArray(node)){
+  if(/^\d+$/.test(last)){
+   const index=Number(last);
+   if(index>node.length)throw new Error('DESIGN_ARRAY_INDEX_OUT_OF_RANGE');
+   if(node[index]==null)node[index]={};
+   if(!isObject(value))throw new Error('DESIGN_ARRAY_ITEM_REQUIRES_OBJECT');
+   Object.assign(node[index],clone(value));
+   if(factId)node[index].factId=factId;
+   return true;
+  }
+  const idKey=identityFor(collection);
+  let item=node.find(entry=>entry&&entry[idKey]===last);
+  if(!item){item={[idKey]:last};node.push(item);}
+  if(!isObject(value))throw new Error('DESIGN_ARRAY_ITEM_REQUIRES_OBJECT');
+  Object.assign(item,clone(value));
+  item[idKey]=last;
+  if(factId){
+   if(collection==='instruments')item.existenceFactId=factId;
+   else item.factId=factId;
+  }
+  return true;
+ }
+ const existing=node[last];
  if(isObject(existing)&&('value'in existing||'state'in existing||'factId'in existing)){
   existing.value=clone(value);existing.state='specified';existing.factId=factId;existing.status='confirmed';
- }else node[key]={value:clone(value),state:'specified',factId,status:'confirmed'};
+ }else node[last]={value:clone(value),state:'specified',factId,status:'confirmed'};
  return true;
 }
 function applyFactToDesign(record,fact){
