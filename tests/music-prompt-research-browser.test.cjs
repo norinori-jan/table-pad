@@ -20,6 +20,31 @@ test('music research workspace, unresolved resolution, design mapping and compar
   await page.evaluate(async()=>{if(!('serviceWorker'in navigator))throw new Error('SERVICE_WORKER_UNAVAILABLE');await navigator.serviceWorker.ready;});
   await page.reload({waitUntil:'domcontentloaded'});
   await page.waitForSelector('#tp-workspace-nav [data-workspace="music"]');
+
+  // Table-only panels must stay inside the table workspace during every workspace switch.
+  await page.click('#views [data-v="r"]');
+  assert.equal(await page.locator('#rv').isVisible(),true);
+  assert.equal(await page.locator('#rv').evaluate(el=>el.parentElement.id),'tp-workspace-table');
+  await page.click('#tp-workspace-nav [data-workspace="music"]');
+  assert.equal(await page.locator('#rv').isVisible(),false);
+  await page.click('#tp-workspace-nav [data-workspace="table"]');
+  assert.equal(await page.locator('#rv').isVisible(),true);
+
+  await page.click('#views [data-v="t"]');
+  await page.evaluate(()=>{
+   document.querySelector('#tsl').open=true;
+   document.querySelector('#slBan').hidden=false;
+  });
+  for(const id of ['#tsl','#slBan']){
+   assert.equal(await page.locator(id).evaluate(el=>el.parentElement.id),'tp-workspace-table');
+   assert.equal(await page.locator(id).isVisible(),true);
+  }
+  await page.click('#tp-workspace-nav [data-workspace="music"]');
+  assert.equal(await page.locator('#tsl').isVisible(),false);
+  assert.equal(await page.locator('#slBan').isVisible(),false);
+  await page.click('#tp-workspace-nav [data-workspace="table"]');
+  assert.equal(await page.locator('#tsl').isVisible(),true);
+  assert.equal(await page.locator('#slBan').isVisible(),true);
   await page.click('#tp-workspace-nav [data-workspace="music"]');
   await page.waitForSelector('#mpr-root');
   await page.click('#mpr-new');
