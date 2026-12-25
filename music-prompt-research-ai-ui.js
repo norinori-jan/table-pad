@@ -7,7 +7,7 @@ function boot(){
  const b=document.createElement('button');b.type='button';b.dataset.page='ai';b.textContent='AI解析';b.setAttribute('aria-current','false');nav.appendChild(b);
  const content=root.querySelector('#mpr-content');
  const Model=window.MusicPromptResearchModel, Analysis=window.MusicPromptResearchAnalysis;
- let candidates=[],activeRun=null;
+ let candidates=[];
  function selected(){const id=window.__mprSelectedId;return id?window.MusicPromptResearchStore.create().get(id):null;}
  function store(){return window.MusicPromptResearchStore.create();}
  function esc(v){return String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
@@ -31,7 +31,7 @@ function boot(){
    r.analysisRuns.push(run);
    const candidate=Analysis.createCandidate(result.payload,run,r);
    candidates.unshift(candidate);store().saveRecord(r);store().saveCandidate(candidate);
-   activeRun=run;render();const s=content.querySelector('#mpr-ai-status');if(s)s.textContent='候補を受信しました。採用する項目だけ個別に承認してください。';
+   render();const s=content.querySelector('#mpr-ai-status');if(s)s.textContent='候補を受信しました。採用する項目だけ個別に承認してください。';
   }catch(e){status.textContent='解析失敗：'+e.message+(e.details?' / '+e.details.join('; '):'');}
   finally{const button=content.querySelector('#mpr-ai-run');if(button)button.disabled=false;}
  }
@@ -40,7 +40,14 @@ function boot(){
   try{Analysis.approveFact(r,c,factId,Model);store().saveRecord(r);store().saveCandidate(c);const fact=c.facts.find(f=>f.id===factId);fact._approved=true;render();alert('候補を根拠台帳へ追加しました。状態は needs_review です。内容を確認してから確定してください。');}
   catch(e){alert('承認できません：'+e.message);}
  }
- nav.addEventListener('click',e=>{if(e.target.closest('[data-page="ai"]')){nav.querySelectorAll('button').forEach(x=>x.setAttribute('aria-current',x===b?'true':'false'));render();}});
+ nav.addEventListener('click',e=>{
+  if(!e.target.closest('[data-page="ai"]'))return;
+  e.preventDefault();
+  e.stopPropagation();
+  e.stopImmediatePropagation();
+  nav.querySelectorAll('button').forEach(x=>x.setAttribute('aria-current',x===b?'true':'false'));
+  render();
+ },true);
  window.__mprSelectedId=window.__mprSelectedId||null;
  const originalClick=nav.onclick;
  const observer=new MutationObserver(()=>{const selectedText=root.querySelector('#mpr-count');if(root.style.display!=='none'&&b.getAttribute('aria-current')==='true')render();});
