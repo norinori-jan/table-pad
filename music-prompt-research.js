@@ -134,6 +134,12 @@
           <div class="actions"><button class="primary" id="mpr-ob-save">観察記録を保存</button></div>
         </div>
         <div class="panel"><h3>生成結果の比較</h3>${all.map(r=>{const obs=Store.listObservations(r.recordId);return `<div class="item"><b>${esc(r.title)}</b><div class="muted">${obs.length}件の生成観察記録</div>${obs.map(o=>`<div class="item"><span class="pill">${esc(o.service)}</span><span class="muted">${esc(o.observedAt.slice(0,10))}</span><p>${esc(o.lyricsObservation||o.melodyObservation||o.instrumentObservation||o.listeningEvaluation||o.notes)}</p>${o.generationUrl?`<a href="${esc(o.generationUrl)}" target="_blank" rel="noopener noreferrer">生成ページを開く</a>`:''}</div>`).join('')}</div>`}).join('')||'<p class="muted">比較できるレコードはありません。</p>'}</div>`;
+      content.querySelector('#mpr-ob-save').disabled = all.length === 0;
+      const compareItems = all.flatMap(r => Store.listObservations(r.recordId).map(o => ({record:r,observation:o})));
+      const comparePanel = document.createElement('div');
+      comparePanel.className = 'panel';
+      comparePanel.innerHTML = '<h3>サービス別比較</h3>' + (compareItems.length ? '<div class="two">' + compareItems.map(({record:r,observation:o}) => '<div class="item"><b>'+esc(r.title)+'</b><p><span class="pill">'+esc(o.service)+'</span> '+esc(o.observedAt.slice(0,10))+'</p><dl><dt>歌詞</dt><dd>'+esc(o.lyricsObservation||'未記録')+'</dd><dt>メロディ・サビ</dt><dd>'+esc([o.melodyObservation,o.chorusObservation].filter(Boolean).join(' / ')||'未記録')+'</dd><dt>リズム</dt><dd>'+esc(o.rhythmObservation||'未記録')+'</dd><dt>楽器</dt><dd>'+esc(o.instrumentObservation||'未記録')+'</dd><dt>評価</dt><dd>'+esc(o.listeningEvaluation||'未記録')+'</dd></dl></div>').join('') + '</div>' : '<p class="muted">Suno / Gemini等の観察記録を登録すると、ここに比較表示します。</p>');
+      content.appendChild(comparePanel);
       content.querySelector('#mpr-all-export').onclick=()=>downloadAll();
       content.querySelector('#mpr-ob-save').onclick=()=>{
         const recordId=content.querySelector('#mpr-ob-record').value;
