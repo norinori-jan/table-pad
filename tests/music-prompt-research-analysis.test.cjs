@@ -134,3 +134,13 @@ test('design paths create and update stable-ID array entries without string-key 
  assert.equal(r.design.timeline.sectionDefinitions[0].name,'Chorus');
  assert.equal(Object.keys(r.design.instruments).includes('instrument_accordion'),false);
 });
+
+test('scalar facts map to named sound and instrument collection items with fact references',()=>{
+ const r=record();
+ Analysis.setDesignValue(r,'design.instruments.instrument_accordion','アコーディオン','fact_accordion');
+ Analysis.setDesignValue(r,'design.soundSources.sound_ship_creak','船の軋み','fact_ship_creak');
+ Analysis.setDesignValue(r,'design.timeline.sectionDefinitions.section_intro','Intro','fact_intro');
+ assert.deepEqual(r.design.instruments[0],{id:'instrument_accordion',name:'アコーディオン',existenceFactId:'fact_accordion'});
+ assert.deepEqual(r.design.soundSources[0],{id:'sound_ship_creak',name:'船の軋み',factId:'fact_ship_creak'});
+ assert.deepEqual(r.design.timeline.sectionDefinitions[0],{id:'section_intro',name:'Intro',factId:'fact_intro'});
+});

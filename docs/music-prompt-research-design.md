@@ -62,7 +62,7 @@
     "timeline": {},
     "theory": {},
     "instruments": [],
-    "environmentSounds": [],
+    "soundSources": [],
     "recordingTextures": [],
     "lyrics": null,
     "instrumental": null,
@@ -723,7 +723,7 @@ AI提案はユーザー承認まで未確定扱いとする。
   },
   "timeline": {},
   "instruments": [],
-  "environmentSounds": [],
+  "soundSources": [],
   "recordingTextures": [],
   "instrumental": {},
   "unresolvedFactIds": [
@@ -1907,7 +1907,7 @@ sourceSpanは保存・検証ともUnicodeコードポイント単位とする。
 
 ### 20.4 音源・音イベントの分類
 
-`environmentSounds` と `effects` の二択へ早期分類せず、まず `soundSources[]` に音源・音イベントとして登録する。音源の種類（環境音、効果音、楽器的な打音、合図、複合音等）と、音楽上の役割（拍節、アクセント、合図、雰囲気等）は別々に保持する。分類できない場合は `state:"unspecified"` とし、鐘を自動的に環境音へ分類しない。
+`soundSources` と `effectSounds` の二択へ早期分類せず、まず `soundSources[]` に音源・音イベントとして登録する。音源の種類（環境音、効果音、楽器的な打音、合図、複合音等）と、音楽上の役割（拍節、アクセント、合図、雰囲気等）は別々に保持する。分類できない場合は `state:"unspecified"` とし、鐘を自動的に環境音へ分類しない。
 
 録音質感（ノイズ、距離、残響、帯域、録音年代感等）は、個別の音イベントや楽器そのものと混同せず独立して保持する。
 

@@ -65,7 +65,7 @@ function setDesignValue(record,path,value,factId){
  const parts=path.slice(7).split('.');
  const forbidden=new Set(['__proto__','prototype','constructor']);
  if(!parts.length||parts.some(p=>!p||forbidden.has(p)||!/^([A-Za-z_$][A-Za-z0-9_$-]*|[0-9]+)$/.test(p)))throw new Error('INVALID_DESIGN_PATH');
- const collections=new Set(['instruments','soundSources','sectionDefinitions','occurrences','roles','relationships','instrumentRelations','emotionArc','chordProgression','development','solos','phrases','storyTimeline','environmentSounds','effectSounds','recordingTextures']);
+ const collections=new Set(['instruments','soundSources','sectionDefinitions','occurrences','roles','relationships','instrumentRelations','emotionArc','chordProgression','development','solos','phrases','storyTimeline','recordingTextures']);
  const identityFor=collection=>collection==='occurrences'?'occurrenceId':collection==='roles'?'roleId':collection==='relationships'?'relationshipId':'id';
  let node=record.design,collection=null;
  for(let i=0;i<parts.length-1;i++){
@@ -103,12 +103,27 @@ function setDesignValue(record,path,value,factId){
   const idKey=identityFor(collection);
   let item=node.find(entry=>entry&&entry[idKey]===last);
   if(!item){item={[idKey]:last};node.push(item);}
-  if(!isObject(value))throw new Error('DESIGN_ARRAY_ITEM_REQUIRES_OBJECT');
-  Object.assign(item,clone(value));
-  item[idKey]=last;
-  if(factId){
-   if(collection==='instruments')item.existenceFactId=factId;
-   else item.factId=factId;
+  if(isObject(value)){
+   Object.assign(item,clone(value));
+   item[idKey]=last;
+   if(factId){
+    if(collection==='instruments')item.existenceFactId=factId;
+    else item.factId=factId;
+   }
+   return true;
+  }
+  if(collection==='instruments'){
+   item.name=clone(value);
+   if(factId)item.existenceFactId=factId;
+  }else if(collection==='soundSources'){
+   item.name=clone(value);
+   if(factId)item.factId=factId;
+  }else if(collection==='sectionDefinitions'){
+   item.name=clone(value);
+   if(factId)item.factId=factId;
+  }else{
+   item.value=clone(value);
+   if(factId)item.factId=factId;
   }
   return true;
  }

@@ -124,7 +124,7 @@
         if (isObject(value) && own(value, 'factId')) checkFactRef(value.factId, 'design.theory.' + key + '.factId');
       });
     }
-    ['instruments','soundSources','environmentSounds','effectSounds','recordingTextures','instrumentRelations','emotionArc'].forEach(key => {
+    ['instruments','soundSources','recordingTextures','instrumentRelations','emotionArc'].forEach(key => {
       if (design[key] != null && !Array.isArray(design[key])) errors.push('design.' + key + ': must be an array');
     });
     if (Array.isArray(design.soundSources)) {

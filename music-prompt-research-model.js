@@ -48,8 +48,6 @@
         instruments: [],
         instrumentRelations: [],
         soundSources: [],
-        environmentSounds: [],
-        effectSounds: [],
         recordingTextures: [],
         lyrics: null,
         instrumental: null,
