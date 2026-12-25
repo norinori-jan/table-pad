@@ -1,0 +1,26 @@
+name: Music prompt research tests
+
+on:
+  push:
+    branches:
+      - feature/music-prompt-research-implementation
+  pull_request:
+    branches:
+      - main
+
+jobs:
+  core-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Syntax checks
+        run: |
+          node --check music-prompt-research-model.js
+          node --check music-prompt-research-validator.js
+          node --check music-prompt-research-store.js
+          node --check music-prompt-research.js
+      - name: Core tests
+        run: node --test tests/music-prompt-research-core.test.cjs
