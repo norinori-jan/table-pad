@@ -146,25 +146,31 @@
     function renderCompare() {
       const all=records();
       content.innerHTML=`
-        <div class="panel"><h3>比較・バックアップ</h3><p class="muted">現段階ではレコード単位・全体のJSONバックアップを利用できます。生成結果の聴取評価やSuno/Gemini比較は観察記録モデルを追加して接続します。</p>
+        <div class="panel"><h3>比較・バックアップ</h3><p class="muted">プロンプト研究と生成後の観察記録を分けて保存します。Suno / Gemini等の結果について、歌詞・メロディ・サビ・コード・リズム・楽器・聴取評価を比較できます。</p>
           <div class="actions"><button class="primary" id="mpr-all-export">全件JSONを保存</button><button id="mpr-import">JSONを読み込む</button><input id="mpr-file" type="file" accept="application/json,.json" hidden></div>
           <p class="muted">${all.length}件の研究レコードを保存中。</p>
         </div>
         <div class="panel"><h3>生成結果の観察記録</h3>
           <label>対象研究</label><select id="mpr-ob-record">${all.map(r=>`<option value="${esc(r.recordId)}">${esc(r.title)}</option>`).join('')}</select>
           <label>生成サービス</label><select id="mpr-ob-service"><option>Suno</option><option>Gemini</option><option>その他</option></select>
-          <label>生成ID / URL（任意）</label><input id="mpr-ob-url" placeholder="生成結果URL。URLから音声取得できるとは限りません">
+          <label>生成タイトル</label><input id="mpr-ob-title" placeholder="生成結果のタイトル（任意）">
+          <label>生成ID</label><input id="mpr-ob-id" placeholder="サービス側の生成ID（任意）">
+          <label>生成URL（任意）</label><input id="mpr-ob-url" placeholder="URLから音声取得できるとは限りません">
           <label>歌詞の観察</label><textarea id="mpr-ob-lyrics" rows="2" placeholder="歌詞の傾向・好みとの一致など"></textarea>
-          <label>メロディ・サビの観察</label><textarea id="mpr-ob-melody" rows="2"></textarea>
-          <label>リズム・楽器の観察</label><textarea id="mpr-ob-sound" rows="2"></textarea>
-          <label>聴取評価・メモ</label><textarea id="mpr-ob-notes" rows="2"></textarea>
+          <label>メロディの観察</label><textarea id="mpr-ob-melody" rows="2"></textarea>
+          <label>サビの観察</label><textarea id="mpr-ob-chorus" rows="2"></textarea>
+          <label>コード・和声の観察</label><textarea id="mpr-ob-chords" rows="2"></textarea>
+          <label>リズムの観察</label><textarea id="mpr-ob-rhythm" rows="2"></textarea>
+          <label>楽器・音色の観察</label><textarea id="mpr-ob-instruments" rows="2"></textarea>
+          <label>聴取評価</label><textarea id="mpr-ob-evaluation" rows="2"></textarea>
+          <label>その他のメモ</label><textarea id="mpr-ob-notes" rows="2"></textarea>
           <div class="actions"><button class="primary" id="mpr-ob-save">観察記録を保存</button></div>
         </div>`;
       content.querySelector('#mpr-ob-save').disabled = all.length === 0;
       const compareItems = all.flatMap(r => Store.listObservations(r.recordId).map(o => ({record:r,observation:o})));
       const comparePanel = document.createElement('div');
       comparePanel.className = 'panel';
-      comparePanel.innerHTML = '<h3>サービス別比較</h3>' + (compareItems.length ? '<div class="two">' + compareItems.map(({record:r,observation:o}) => '<div class="item"><b>'+esc(r.title)+'</b><p><span class="pill">'+esc(o.service)+'</span> '+esc(o.observedAt.slice(0,10))+'</p><dl><dt>歌詞</dt><dd>'+esc(o.lyricsObservation||'未記録')+'</dd><dt>メロディ・サビ</dt><dd>'+esc([o.melodyObservation,o.chorusObservation].filter(Boolean).join(' / ')||'未記録')+'</dd><dt>リズム</dt><dd>'+esc(o.rhythmObservation||'未記録')+'</dd><dt>楽器</dt><dd>'+esc(o.instrumentObservation||'未記録')+'</dd><dt>評価</dt><dd>'+esc(o.listeningEvaluation||'未記録')+'</dd></dl></div>').join('') + '</div>' : '<p class="muted">Suno / Gemini等の観察記録を登録すると、ここに比較表示します。</p>');
+      comparePanel.innerHTML = '<h3>サービス別比較</h3>' + (compareItems.length ? '<div class="two">' + compareItems.map(({record:r,observation:o}) => '<div class="item"><b>'+esc(r.title)+'</b><p><span class="pill">'+esc(o.service)+'</span> '+esc(o.observedAt.slice(0,10))+'</p><dl><dt>生成ID</dt><dd>'+esc(o.generationId||'未記録')+'</dd><dt>生成URL</dt><dd>'+esc(o.generationUrl||'未記録')+'</dd><dt>歌詞</dt><dd>'+esc(o.lyricsObservation||'未記録')+'</dd><dt>メロディ</dt><dd>'+esc(o.melodyObservation||'未記録')+'</dd><dt>サビ</dt><dd>'+esc(o.chorusObservation||'未記録')+'</dd><dt>コード・和声</dt><dd>'+esc(o.chordsObservation||'未記録')+'</dd><dt>リズム</dt><dd>'+esc(o.rhythmObservation||'未記録')+'</dd><dt>楽器・音色</dt><dd>'+esc(o.instrumentObservation||'未記録')+'</dd><dt>聴取評価</dt><dd>'+esc(o.listeningEvaluation||'未記録')+'</dd><dt>メモ</dt><dd>'+esc(o.notes||'未記録')+'</dd></dl></div>').join('') + '</div>' : '<p class="muted">Suno / Gemini等の観察記録を登録すると、ここに比較表示します。</p>');
       content.appendChild(comparePanel);
       content.querySelector('#mpr-all-export').onclick=()=>downloadAll();
       content.querySelector('#mpr-ob-save').onclick=()=>{
@@ -173,11 +179,17 @@
         const observation={
           observationSchemaVersion:'music-prompt-observation-v1',observationId:Model.id('observation'),recordId,
           service:content.querySelector('#mpr-ob-service').value,
+          title:content.querySelector('#mpr-ob-title').value.trim(),
+          generationId:content.querySelector('#mpr-ob-id').value.trim(),
           generationUrl:content.querySelector('#mpr-ob-url').value.trim()||null,
           lyricsObservation:content.querySelector('#mpr-ob-lyrics').value,
           melodyObservation:content.querySelector('#mpr-ob-melody').value,
-          instrumentObservation:content.querySelector('#mpr-ob-sound').value,
-          listeningEvaluation:content.querySelector('#mpr-ob-notes').value,
+          chorusObservation:content.querySelector('#mpr-ob-chorus').value,
+          chordsObservation:content.querySelector('#mpr-ob-chords').value,
+          rhythmObservation:content.querySelector('#mpr-ob-rhythm').value,
+          instrumentObservation:content.querySelector('#mpr-ob-instruments').value,
+          listeningEvaluation:content.querySelector('#mpr-ob-evaluation').value,
+          notes:content.querySelector('#mpr-ob-notes').value,
           observedAt:new Date().toISOString()
         };
         try{Store.saveObservation(observation);refresh();alert('生成結果の観察記録を保存しました。');}
