@@ -30,7 +30,7 @@ test('music research workspace, unresolved resolution, design mapping and compar
   await page.selectOption('#mpr-category','unresolved');
   await page.fill('#mpr-field','design.timeline.repeatPolicy');
   await page.fill('#mpr-question','Repeat which scope?');
-  await page.fill('#mpr-options','bar-12-only\\nwhole-12-bars');
+  await page.fill('#mpr-options','bar-12-only\nwhole-12-bars');
   await page.click('#mpr-add-fact');
   await page.waitForSelector('[data-resolve-question]');
   await page.selectOption('[data-question-answer]', 'whole-12-bars');
