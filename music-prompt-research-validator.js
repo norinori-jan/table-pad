@@ -44,6 +44,14 @@
       const path = 'facts[' + i + ']';
       if (!isObject(fact)) { errors.push(path + ': must be an object'); return; }
       if (!CATEGORIES.includes(fact.category)) errors.push(path + '.category: invalid');
+      if (!['prompt','ai_analysis','user_answer','user_edit','ai'].includes(fact.origin)) errors.push(path + '.origin: invalid');
+      if (fact.origin === 'ai' || fact.origin === 'ai_analysis') {
+        if (!fact.analysisRunId) errors.push(path + '.analysisRunId: AI fact requires an analysis run');
+        if (fact.category === 'explicit') errors.push(path + ': AI analysis cannot create explicit facts');
+      }
+      if (fact.origin === 'user_answer' && fact.category !== 'explicit') errors.push(path + ': user_answer must be explicit');
+      if (fact.origin === 'prompt' && fact.category === 'explicit' && fact.sourceSpan == null) errors.push(path + '.sourceSpan: explicit prompt fact requires source span');
+      if (fact.origin === 'user_edit' && fact.category === 'explicit' && fact.sourceSpan == null) errors.push(path + '.sourceSpan: explicit user edit requires source evidence');
       if (!STATUSES.includes(fact.status)) errors.push(path + '.status: invalid');
       if (fact.category === 'unresolved' && fact.status !== 'needs_review') errors.push(path + ': unresolved facts must remain needs_review');
       if (fact.category === 'unresolved' && fact.status === 'confirmed') errors.push(path + ': unresolved cannot be confirmed');
@@ -152,15 +160,54 @@
     const errors = [];
     if (!isObject(envelope)) return { valid: false, errors: ['envelope: must be an object'], warnings: [] };
     if (envelope.storageVersion !== 1) errors.push('storageVersion: unsupported');
-    if (!Array.isArray(envelope.records)) errors.push('records: must be an array');
-    const ids = new Set();
-    (Array.isArray(envelope.records) ? envelope.records : []).forEach((record, i) => {
+    ['records','generationObservations','analysisCandidates'].forEach(key => {
+      if (!Array.isArray(envelope[key])) errors.push(key + ': must be an array');
+    });
+    const records = Array.isArray(envelope.records) ? envelope.records : [];
+    const recordIds = new Set(), recordMap = new Map();
+    records.forEach((record, i) => {
       const result = validateRecord(record);
       result.errors.forEach(e => errors.push('records[' + i + '].' + e));
       if (record && record.recordId) {
-        if (ids.has(record.recordId)) errors.push('records[' + i + '].recordId: duplicate');
-        ids.add(record.recordId);
+        if (recordIds.has(record.recordId)) errors.push('records[' + i + '].recordId: duplicate');
+        recordIds.add(record.recordId); recordMap.set(record.recordId, record);
       }
+    });
+    const observations = Array.isArray(envelope.generationObservations) ? envelope.generationObservations : [];
+    const observationIds = uniqueIds(observations, 'generationObservations', errors, 'observationId');
+    observations.forEach((item, i) => {
+      const p = 'generationObservations[' + i + ']';
+      if (!isObject(item)) { errors.push(p + ': must be an object'); return; }
+      if (!recordMap.has(item.recordId)) errors.push(p + '.recordId: unknown record reference');
+      ['service','observedAt'].forEach(k => { if (typeof item[k] !== 'string' || !item[k]) errors.push(p + '.' + k + ': required'); });
+      ['generationId','generationUrl','title','lyricsObservation','melodyObservation','chorusObservation','rhythmObservation','instrumentObservation','listeningEvaluation','notes'].forEach(k => {
+        if (item[k] != null && typeof item[k] !== 'string') errors.push(p + '.' + k + ': must be a string');
+      });
+    });
+    const candidates = Array.isArray(envelope.analysisCandidates) ? envelope.analysisCandidates : [];
+    uniqueIds(candidates, 'analysisCandidates', errors, 'candidateId');
+    candidates.forEach((item, i) => {
+      const p = 'analysisCandidates[' + i + ']';
+      if (!isObject(item)) { errors.push(p + ': must be an object'); return; }
+      const record = recordMap.get(item.recordId);
+      if (!record) errors.push(p + '.recordId: unknown record reference');
+      if (!['needs_review','partially_approved','approved','rejected'].includes(item.status)) errors.push(p + '.status: invalid');
+      if (typeof item.analysisRunId !== 'string' || !item.analysisRunId) errors.push(p + '.analysisRunId: required');
+      else if (record && !record.analysisRuns.some(run => run.analysisRunId === item.analysisRunId)) errors.push(p + '.analysisRunId: unknown run reference');
+      if (!Array.isArray(item.facts)) errors.push(p + '.facts: must be an array');
+      else {
+        const candidateFactIds = uniqueIds(item.facts, p + '.facts', errors, 'id');
+        item.facts.forEach((fact, j) => {
+          if (!isObject(fact)) { errors.push(p + '.facts[' + j + ']: must be an object'); return; }
+          if (!CATEGORIES.includes(fact.category)) errors.push(p + '.facts[' + j + '].category: invalid');
+          if (fact.category === 'explicit') errors.push(p + '.facts[' + j + ']: candidate cannot create explicit facts');
+          if (typeof fact.field !== 'string' || !fact.field) errors.push(p + '.facts[' + j + '].field: required');
+        });
+        (Array.isArray(item.approvedFactIds) ? item.approvedFactIds : []).forEach(id => {
+          if (!candidateFactIds.has(id)) errors.push(p + '.approvedFactIds: unknown candidate fact (' + id + ')');
+        });
+      }
+      if (item.designPatch != null && !isObject(item.designPatch)) errors.push(p + '.designPatch: must be an object');
     });
     return { valid: errors.length === 0, errors, warnings: [] };
   }
