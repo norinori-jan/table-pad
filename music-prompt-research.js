@@ -100,9 +100,9 @@
           <label>原文の根拠箇所（明示の場合）</label><input id="mpr-source" placeholder="原文から該当箇所を正確に入力">
           <div class="actions"><button class="primary" id="mpr-add-fact">根拠を追加</button></div>
         </div>
-        <div class="panel">${r.facts.length ? r.facts.map(f=>`<div class="item"><span class="pill">${esc(f.category)}</span><span class="pill">${esc(f.status)}</span><b>${esc(f.field||'項目未設定')}</b><div>${esc(typeof f.value==='string'?f.value:JSON.stringify(f.value))}</div><small class="muted">${esc(f.sourceText||'原文位置なし')}</small>${f.status==='needs_review'&&f.origin==='ai'?'<div class="actions"><button data-confirm-fact="'+esc(f.id)+'">内容を確認して確定</button><button class="danger" data-reject-fact="'+esc(f.id)+'">却下</button></div>':''}</div>`).join(''):'<p class="muted">根拠はまだ登録されていません。</p>'}</div>`;
+        <div class="panel">${r.facts.length ? r.facts.map(f=>`<div class="item"><span class="pill">${esc(f.category)}</span><span class="pill">${esc(f.status)}</span><b>${esc(f.field||'項目未設定')}</b><div>${esc(typeof f.value==='string'?f.value:JSON.stringify(f.value))}</div><small class="muted">${esc(f.sourceText||'原文位置なし')}</small>${f.status==='needs_review'&&f.category!=='unresolved'?'<div class="actions"><button data-confirm-fact="'+esc(f.id)+'">内容を確認して確定</button><button class="danger" data-reject-fact="'+esc(f.id)+'">却下</button></div>':''}</div>`).join(''):'<p class="muted">根拠はまだ登録されていません。</p>'}</div>`;
       content.querySelectorAll('[data-confirm-fact]').forEach(button=>button.onclick=()=>{
-        try{const fact=window.MusicPromptResearchAnalysis.setFactStatus(r,button.dataset.confirmFact,'confirmed','user');window.MusicPromptResearchAnalysis.applyFactToDesign(r,fact);Store.saveRecord(r);refresh();}
+        try{window.MusicPromptResearchAnalysis.setFactStatus(r,button.dataset.confirmFact,'confirmed','user');Store.saveRecord(r);refresh();}
         catch(error){alert('確定できません：'+error.message);}
       });
       content.querySelectorAll('[data-reject-fact]').forEach(button=>button.onclick=()=>{
