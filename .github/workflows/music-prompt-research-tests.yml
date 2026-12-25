@@ -23,7 +23,7 @@ jobs:
           node --check music-prompt-research-ai-ui.js
           node --check music-prompt-research-ai.js
       - name: Core tests
-        run: node --test tests/music-prompt-research-core.test.cjs tests/music-prompt-research-analysis.test.cjs tests/music-prompt-research-persistence.test.cjs
+        run: node --test tests/music-prompt-research-ai.test.cjs tests/music-prompt-research-core.test.cjs tests/music-prompt-research-analysis.test.cjs tests/music-prompt-research-persistence.test.cjs
       - name: Install browser test runtime
         run: |
           npm install --no-save --package-lock=false playwright
