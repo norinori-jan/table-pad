@@ -228,16 +228,24 @@
           }
           if (fact.category === 'suggestion' && fact.sourceSpan != null) errors.push(p + '.facts[' + j + '].sourceSpan: suggestion cannot claim prompt evidence');
         });
-        (Array.isArray(item.approvedFactIds) ? item.approvedFactIds : []).forEach(id => {
-          if (!candidateFactIds.has(id)) errors.push(p + '.approvedFactIds: unknown candidate fact (' + id + ')');
+        if (item.approvedFacts != null && !Array.isArray(item.approvedFacts)) errors.push(p + '.approvedFacts: must be an array');
+        const approvalKeys = new Set();
+        (Array.isArray(item.approvedFacts) ? item.approvedFacts : []).forEach((approval, j) => {
+          if (!isObject(approval)) { errors.push(p + '.approvedFacts[' + j + ']: must be an object'); return; }
+          if (!candidateFactIds.has(approval.candidateFactId)) errors.push(p + '.approvedFacts[' + j + '].candidateFactId: unknown candidate fact');
+          if (approvalKeys.has(approval.candidateFactId)) errors.push(p + '.approvedFacts: duplicate candidate approval');
+          approvalKeys.add(approval.candidateFactId);
+          if (typeof approval.factId !== 'string' || !approval.factId) errors.push(p + '.approvedFacts[' + j + '].factId: required');
         });
       }
       if (item.sourceTextHash && record && item.sourceTextHash !== record.originalTextHash) errors.push(p + '.sourceTextHash: does not match record originalTextHash');
       if (item.approvedFactIds != null && !Array.isArray(item.approvedFactIds)) errors.push(p + '.approvedFactIds: must be an array');
-      (Array.isArray(item.approvedFactIds) ? item.approvedFactIds : []).forEach(id => {
+      const approvedIds = (Array.isArray(item.approvedFacts) ? item.approvedFacts : []).map(approval => approval && approval.factId).filter(Boolean);
+      if (Array.isArray(item.approvedFactIds) && JSON.stringify(item.approvedFactIds.slice().sort()) !== JSON.stringify(approvedIds.slice().sort())) errors.push(p + '.approvedFactIds: must mirror approvedFacts factId values');
+      approvedIds.forEach(id => {
         const imported = record && record.facts.find(f => f && f.id === id);
         if (!imported || imported.origin !== 'ai_analysis' || imported.analysisRunId !== item.analysisRunId) {
-          errors.push(p + '.approvedFactIds: must reference an imported AI fact from this analysis run (' + id + ')');
+          errors.push(p + '.approvedFacts: must reference a separate imported AI fact from this analysis run (' + id + ')');
         }
       });
       if (item.designPatch != null && !isObject(item.designPatch)) errors.push(p + '.designPatch: must be an object');
