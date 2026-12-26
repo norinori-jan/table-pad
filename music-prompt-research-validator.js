@@ -201,9 +201,11 @@
       const occs = Array.isArray(design.timeline.occurrences) ? design.timeline.occurrences : [];
       const defIds = uniqueIds(defs, 'design.timeline.sectionDefinitions', errors, 'id');
       const occurrenceIds = uniqueIds(occs, 'design.timeline.occurrences', errors, 'occurrenceId');
+      const occurrenceMap = new Map();
       occs.forEach((o, i) => {
         const path = 'design.timeline.occurrences[' + i + ']';
         if (!isObject(o)) { errors.push(path + ': must be an object'); return; }
+        if (typeof o.occurrenceId === 'string' && o.occurrenceId.trim()) occurrenceMap.set(o.occurrenceId, o);
         if (typeof o.sectionDefinitionId !== 'string' || !o.sectionDefinitionId.trim()) {
           errors.push(path + '.sectionDefinitionId: required');
         } else if (!defIds.has(o.sectionDefinitionId)) {
@@ -212,6 +214,36 @@
         if (o.repeatOf != null && (typeof o.repeatOf !== 'string' || !occurrenceIds.has(o.repeatOf))) {
           errors.push(path + '.repeatOf: unknown occurrence reference');
         }
+        ['start','end'].forEach(position => {
+          if (o[position] == null) return;
+          const point = o[position];
+          if (!isObject(point) || !Number.isInteger(point.bar) || point.bar < 1 ||
+              !(point.beat === null || (Number.isInteger(point.beat) && point.beat >= 1))) {
+            errors.push(path + '.' + position + ': must contain bar >= 1 and beat >= 1 or null');
+          }
+        });
+        if (isObject(o.start) && isObject(o.end) && Number.isInteger(o.start.bar) && Number.isInteger(o.end.bar) &&
+            o.start.bar >= 1 && o.end.bar >= 1 &&
+            (o.end.bar < o.start.bar || (o.end.bar === o.start.bar && Number.isInteger(o.start.beat) && Number.isInteger(o.end.beat) && o.end.beat <= o.start.beat))) {
+          errors.push(path + ': end must be after start');
+        }
+      });
+      // Repetition references must form an acyclic chain.
+      const repeatState = new Map();
+      function visitRepeat(id) {
+        const state = repeatState.get(id) || 0;
+        if (state === 1) return false;
+        if (state === 2) return true;
+        repeatState.set(id, 1);
+        const item = occurrenceMap.get(id);
+        if (item && typeof item.repeatOf === 'string' && occurrenceMap.has(item.repeatOf)) {
+          if (!visitRepeat(item.repeatOf)) return false;
+        }
+        repeatState.set(id, 2);
+        return true;
+      }
+      occurrenceMap.forEach((_, id) => {
+        if (!visitRepeat(id)) errors.push('design.timeline.occurrences: repeatOf cycle detected');
       });
     }
     if (record.musicType && record.musicType.factId) checkFactRef(record.musicType.factId, 'musicType.factId');
