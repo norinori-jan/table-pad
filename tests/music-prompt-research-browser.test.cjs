@@ -188,9 +188,13 @@ test('corrupt music research storage shows recovery warning and preserves origin
   browser=await chromium.launch({headless:true,args:['--no-sandbox']});
   const page=await browser.newPage();
   await page.goto('http://127.0.0.1:4175/',{waitUntil:'domcontentloaded'});
+  await page.evaluate(async()=>{
+   if(!('serviceWorker'in navigator))throw new Error('SERVICE_WORKER_UNAVAILABLE');
+   await navigator.serviceWorker.ready;
+  });
   await page.evaluate(value=>localStorage.setItem('tp_music_prompt_research_v1',value),raw);
   await page.reload({waitUntil:'domcontentloaded'});
-  await page.waitForSelector('#tp-workspace-nav [data-workspace="music"]');
+  await page.waitForSelector('#tp-workspace-nav [data-workspace="music"]',{state:'attached'});
   await page.click('#tp-workspace-nav [data-workspace="music"]');
   await page.waitForSelector('#mpr-storage-integrity-error');
   assert.equal(await page.locator('#mpr-storage-integrity-error').getAttribute('role'),'alert');
