@@ -286,6 +286,12 @@ test('music research JSON export/import round-trips records and generation obser
   browser=await chromium.launch({headless:true,args:['--no-sandbox']});
   const page=await browser.newPage({viewport:{width:390,height:844}});
   await page.goto('http://127.0.0.1:4178/',{waitUntil:'domcontentloaded'});
+  await page.evaluate(async()=>{
+   if(!('serviceWorker'in navigator))throw new Error('SERVICE_WORKER_UNAVAILABLE');
+   await navigator.serviceWorker.ready;
+  });
+  await page.reload({waitUntil:'domcontentloaded'});
+  await page.waitForSelector('#tp-workspace-nav [data-workspace="music"]',{timeout:15000});
   await page.click('#tp-workspace-nav [data-workspace="music"]');
   await page.locator('#mpr-root').waitFor({state:'visible'});
   await page.click('#mpr-new');
