@@ -9,6 +9,8 @@ const { chromium } = require('playwright');
   page.on('pageerror', error => errors.push(error.message));
   try {
     await page.goto('http://127.0.0.1:4173/', { waitUntil: 'domcontentloaded' });
+    // The workspace navigation must exist on the very first page load, before SW control/reload.
+    await page.locator('#tp-workspace-nav [data-workspace="music"]').waitFor({ timeout: 15000 });
     await page.evaluate(async () => {
       if (!('serviceWorker' in navigator)) throw new Error('SERVICE_WORKER_UNAVAILABLE');
       await navigator.serviceWorker.ready;
