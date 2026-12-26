@@ -260,11 +260,11 @@ test('validator requires every unresolved fact to have exactly one question reco
     status: 'needs_review'
   }));
   assert.ok(Validator.validateRecord(record).errors.some(error => error.includes('unresolved fact must have exactly one matching question')));
-  record.unresolved.push(Model.addUnresolved(record, {
+  Model.addUnresolved(record, {
     id: 'question_repeat',
     factId: 'fact_unresolved_repeat',
     targetPath: 'design.timeline.repeatPolicy',
     question: 'What should repeat?'
-  }));
+  });
   assert.equal(Validator.validateRecord(record).valid, true);
 });
