@@ -462,7 +462,7 @@ test('JSON export uses unique timestamped filenames and offers iOS file sharing 
   await page.click('#mpr-all-export');
   await page.waitForFunction(()=>window.__sharedFiles.length===1);
   const full=await page.evaluate(async()=>({...window.__sharedFiles[0],content:await window.__sharedFiles[0].contentPromise}));
-  assert.match(full.name,/^music-prompt-research-backup-\\d{8}-\\d{6}-\\d{3}\\.json$/);
+  assert.match(full.name,/^music-prompt-research-backup-\d{8}-\d{6}-\d{3}\.json$/);
   assert.equal(full.type,'application/json');
   assert.equal(JSON.parse(full.content).records.length,1);
 
@@ -473,7 +473,7 @@ test('JSON export uses unique timestamped filenames and offers iOS file sharing 
    Object.defineProperty(navigator,'share',{configurable:true,value:undefined});
   });
   const [download]=await Promise.all([page.waitForEvent('download'),page.locator('[data-export]').first().click()]);
-  assert.match(download.suggestedFilename(),/^Export-filename-test-.*-\\d{8}-\\d{6}-\\d{3}\\.json$/);
+  assert.match(download.suggestedFilename(),/^Export-filename-test-.*-\d{8}-\d{6}-\d{3}\.json$/);
  }finally{
   if(browser)await browser.close();
   server.kill('SIGTERM');
