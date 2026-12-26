@@ -475,6 +475,68 @@ test('full backup rejects explicitly malformed optional collections instead of s
   assert.equal(data.has(Store.KEY), false);
 });
 
+
+test('invalid JSON and duplicate IDs are rejected without changing existing backup', () => {
+  const storage = memory();
+  const store = Store.create({ storage });
+  const existing = Model.createRecord({ title: 'keep existing', originalText: 'existing prompt' });
+  store.saveRecord(existing);
+  const before = storage.getItem(Store.KEY);
+
+  assert.throws(() => store.restore('{broken json', 'replace'), /INVALID_JSON/);
+  assert.equal(storage.getItem(Store.KEY), before);
+
+  const duplicateRecord = Model.createEnvelope([existing, existing]);
+  assert.throws(() => store.restore(JSON.stringify(duplicateRecord), 'replace'), /INVALID_IMPORT/);
+  assert.equal(storage.getItem(Store.KEY), before);
+
+  const incomingRecord = Model.createRecord({ title: 'new record', originalText: 'new prompt' });
+  const duplicateObservation = Model.createEnvelope([incomingRecord]);
+  duplicateObservation.generationObservations.push(
+    { observationSchemaVersion:'music-prompt-observation-v1', observationId:'same_observation', recordId:incomingRecord.recordId, service:'Suno', observedAt:'2026-12-26T00:00:00.000Z' },
+    { observationSchemaVersion:'music-prompt-observation-v1', observationId:'same_observation', recordId:incomingRecord.recordId, service:'Suno', observedAt:'2026-12-26T00:00:00.000Z' }
+  );
+  assert.throws(() => store.restore(JSON.stringify(duplicateObservation), 'merge'), /INVALID_IMPORT/);
+  assert.equal(storage.getItem(Store.KEY), before);
+
+  const duplicateCandidate = Model.createEnvelope([incomingRecord]);
+  incomingRecord.analysisRuns.push({ analysisRunId:'run_duplicate_candidate', status:'received' });
+  duplicateCandidate.records[0] = incomingRecord;
+  const candidate = { candidateId:'same_candidate', recordId:incomingRecord.recordId, analysisRunId:'run_duplicate_candidate', status:'needs_review', sourceTextHash:incomingRecord.originalTextHash, facts:[], approvedFacts:[], approvedFactIds:[], designPatch:{} };
+  duplicateCandidate.analysisCandidates.push(candidate, { ...candidate });
+  assert.throws(() => store.restore(JSON.stringify(duplicateCandidate), 'merge'), /INVALID_IMPORT/);
+  assert.equal(storage.getItem(Store.KEY), before);
+});
+
+test('merge restore rejects IDs already present in storage without partial writes', () => {
+  const storage = memory();
+  const store = Store.create({ storage });
+  const existing = Model.createRecord({ originalText:'existing' });
+  store.saveRecord(existing);
+  const before = storage.getItem(Store.KEY);
+  const incoming = Model.createEnvelope([Model.createRecord({ originalText:'new' })]);
+  incoming.generationObservations.push({
+    observationSchemaVersion:'music-prompt-observation-v1',
+    observationId:'existing_observation',
+    recordId:incoming.records[0].recordId,
+    service:'Suno',
+    observedAt:'2026-12-26T00:00:00.000Z'
+  });
+  const current = store.read();
+  current.generationObservations.push({
+    observationSchemaVersion:'music-prompt-observation-v1',
+    observationId:'existing_observation',
+    recordId:existing.recordId,
+    service:'Suno',
+    observedAt:'2026-12-26T00:00:00.000Z'
+  });
+  store.restore(JSON.stringify(current), 'replace');
+  const beforeDuplicate = storage.getItem(Store.KEY);
+  assert.throws(() => store.restore(JSON.stringify(incoming), 'merge'), /DUPLICATE_OBSERVATION_ID/);
+  assert.equal(storage.getItem(Store.KEY), beforeDuplicate);
+  assert.notEqual(beforeDuplicate, before);
+});
+
 test('explicit unsupported storage version remains rejected', () => {
  const storage=memory(),store=Store.create({storage});
  const record=Model.createRecord({originalText:'blues'});
