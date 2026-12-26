@@ -111,7 +111,7 @@ test('music research workspace, unresolved resolution, design mapping and compar
   await page.click('#mpr-nav [data-page="compare"]');
   await page.waitForSelector('#mpr-ob-save');
   assert.equal(await page.locator('#mpr-ob-save').isDisabled(),false);
-  assert.equal(await page.locator('#mpr-content .panel h3').filter({hasText:'サービス別比較'}).count(),1);
+  assert.equal(await page.locator('#mpr-content .panel h3').filter({hasText:'生成結果の比較'}).count(),1);
   await page.fill('#mpr-ob-title','Twelve-bar take');
   await page.fill('#mpr-ob-id','suno-test-001');
   await page.fill('#mpr-ob-lyrics','Story-driven lyric observation');
@@ -121,8 +121,8 @@ test('music research workspace, unresolved resolution, design mapping and compar
   await page.fill('#mpr-ob-instruments','Upright piano and muted trumpet');
   await page.fill('#mpr-ob-evaluation','Strong lyrical fit');
   await page.click('#mpr-ob-save');
-  await page.waitForSelector('#mpr-content .panel h3:has-text("サービス別比較")');
-  assert.equal(await page.locator('#mpr-content .panel h3').filter({hasText:'サービス別比較'}).count(),1);
+  await page.waitForSelector('#mpr-content .panel h3:has-text("生成結果の比較")');
+  assert.equal(await page.locator('#mpr-content .panel h3').filter({hasText:'生成結果の比較'}).count(),1);
   const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('tp_music_prompt_research_v1')));
   assert.equal(saved.generationObservations.length,1);
   assert.equal(saved.generationObservations[0].observationSchemaVersion,'music-prompt-observation-v1');
