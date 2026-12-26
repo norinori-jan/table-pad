@@ -271,3 +271,54 @@ test('table storage rejects malformed rows and duplicate IDs without overwriting
   server.kill('SIGTERM');
  }
 });
+
+
+test('music research JSON export/import round-trips records and generation observations in Chromium',async()=>{
+ const server=spawn('python3',['-m','http.server','4178','--bind','127.0.0.1'],{stdio:'ignore'});
+ let browser;
+ try{
+  await new Promise((resolve,reject)=>{
+   const started=Date.now();
+   const poll=async()=>{try{const r=await fetch('http://127.0.0.1:4178/');if(r.ok)return resolve();}catch(_){}
+    if(Date.now()-started>15000)return reject(new Error('STATIC_SERVER_START_TIMEOUT'));setTimeout(poll,150);
+   };poll();
+  });
+  browser=await chromium.launch({headless:true,args:['--no-sandbox']});
+  const page=await browser.newPage({viewport:{width:390,height:844}});
+  await page.goto('http://127.0.0.1:4178/',{waitUntil:'domcontentloaded'});
+  await page.click('#tp-workspace-nav [data-workspace="music"]');
+  await page.locator('#mpr-root').waitFor({state:'visible'});
+  await page.click('#mpr-new');
+  await page.fill('#mpr-title','JSON roundtrip blues');
+  await page.fill('#mpr-text','A slow instrumental blues.');
+  await page.click('#mpr-save');
+  await page.click('#mpr-nav [data-page="compare"]');
+  await page.fill('#mpr-ob-title','Roundtrip take');
+  await page.fill('#mpr-ob-id','roundtrip-001');
+  await page.fill('#mpr-ob-lyrics','No lyrics; instrumental.');
+  await page.fill('#mpr-ob-chords','Am7 / D9');
+  await page.click('#mpr-ob-save');
+  const exported=await page.evaluate(()=>window.MusicPromptResearchStore.create().exportJSON());
+  const snapshot=JSON.parse(exported);
+  assert.equal(snapshot.records.length,1);
+  assert.equal(snapshot.generationObservations.length,1);
+  await page.evaluate(()=>localStorage.removeItem('tp_music_prompt_research_v1'));
+  page.once('dialog',dialog=>dialog.accept());
+  const [chooser]=await Promise.all([page.waitForEvent('filechooser'),page.click('#mpr-import')]);
+  await chooser.setFiles({name:'music-research-backup.json',mimeType:'application/json',buffer:Buffer.from(exported,'utf8')});
+  await page.waitForFunction(()=>JSON.parse(localStorage.getItem('tp_music_prompt_research_v1')||'{}').generationObservations?.length===1);
+  await page.waitForSelector('#mpr-compare-results');
+  assert.equal(await page.locator('#mpr-count').innerText(),'1件');
+  assert.equal(await page.locator('#mpr-compare-results').getByText('Roundtrip take').count(),1);
+  assert.equal(await page.locator('#mpr-compare-results').getByText('Am7 / D9').count(),1);
+  const restored=await page.evaluate(()=>window.MusicPromptResearchStore.create().exportJSON());
+  assert.deepEqual(JSON.parse(restored),snapshot);
+  await page.selectOption('#mpr-compare-service','Suno');
+  assert.equal(await page.locator('#mpr-compare-results').getByText('Roundtrip take').count(),1);
+  await page.selectOption('#mpr-compare-service','Gemini');
+  assert.equal(await page.locator('#mpr-compare-results').getByText('条件に一致する観察記録はありません。').count(),1);
+ }finally{
+  if(browser)await browser.close();
+  server.kill('SIGTERM');
+ }
+});
