@@ -111,3 +111,21 @@ test('envelope rejects candidate evidence text without a source span', () => {
   assert.equal(result.valid, false);
   assert.ok(result.errors.some(error => error.includes('sourceText requires sourceSpan')));
 });
+
+test('envelope rejects confirmed AI interpretation without user approval evidence', () => {
+  const record = Model.createRecord({ originalText: 'quiet folk song' });
+  record.analysisRuns.push({ analysisRunId: 'run_confirmed_ai', status: 'received' });
+  const fact = Model.createFact({
+    id: 'fact_unapproved_ai',
+    category: 'interpretation',
+    origin: 'ai_analysis',
+    field: 'design.basic.genre',
+    value: 'folk',
+    status: 'confirmed',
+    analysisRunId: 'run_confirmed_ai'
+  });
+  record.facts.push(fact);
+  const result = Validator.validateEnvelope(Model.createEnvelope([record]));
+  assert.equal(result.valid, false);
+  assert.ok(result.errors.some(error => error.includes('confirmed non-explicit fact requires user approval evidence')));
+});
