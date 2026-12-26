@@ -1,0 +1,23 @@
+name: Sync iPhone preview branch
+
+on:
+  push:
+    branches:
+      - feature/music-prompt-research-implementation
+
+permissions:
+  contents: write
+
+jobs:
+  sync-preview:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out feature branch commit
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Update preview branch
+        run: |
+          git fetch origin preview
+          expected="$(git rev-parse refs/remotes/origin/preview)"
+          git push --force-with-lease="refs/heads/preview:${expected}" origin HEAD:refs/heads/preview
