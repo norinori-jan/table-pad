@@ -442,6 +442,7 @@ test('full backup restores observations and analysis candidates with their recor
     recordId: sourceRecord.recordId,
     analysisRunId: 'run_restore_candidate',
     status: 'needs_review',
+    sourceTextHash: sourceRecord.originalTextHash,
     facts: [{ id: 'candidate_fact_restore', category: 'interpretation', field: 'design.basic.genre', value: 'folk' }],
     approvedFacts: [],
     approvedFactIds: [],
