@@ -129,3 +129,62 @@ test('envelope rejects confirmed AI interpretation without user approval evidenc
   assert.equal(result.valid, false);
   assert.ok(result.errors.some(error => error.includes('confirmed non-explicit fact requires user approval evidence')));
 });
+
+test('record rejects original text hash mismatch', () => {
+  const record = validRecord();
+  record.originalTextHash = 'fnv1a32:00000000';
+  assert.ok(Validator.validateRecord(record).errors.some(error => error.includes('originalTextHash: does not match originalText')));
+});
+
+test('record requires sourceText whenever sourceSpan is present', () => {
+  const record = validRecord();
+  delete record.facts[0].sourceText;
+  assert.ok(Validator.validateRecord(record).errors.some(error => error.includes('sourceText: required when sourceSpan is present')));
+});
+
+test('envelope validates approved candidate links against imported fact content', () => {
+  const record = Model.createRecord({ originalText: 'quiet folk song' });
+  record.analysisRuns.push({ analysisRunId: 'run_approval_link', status: 'received' });
+  record.facts.push(Model.createFact({
+    id: 'fact_imported_approval',
+    category: 'interpretation',
+    origin: 'ai_analysis',
+    field: 'design.basic.genre',
+    value: 'folk',
+    status: 'needs_review',
+    analysisRunId: 'run_approval_link'
+  }));
+  const envelope = Model.createEnvelope([record]);
+  envelope.analysisCandidates.push({
+    candidateId: 'candidate_approval_link',
+    recordId: record.recordId,
+    analysisRunId: 'run_approval_link',
+    status: 'approved',
+    facts: [{ id: 'candidate_fact_1', category: 'interpretation', field: 'design.basic.genre', value: 'folk' }],
+    approvedFacts: [{ candidateFactId: 'candidate_fact_1', factId: 'fact_imported_approval', approvedAt: '2026-12-26T00:00:00.000Z' }],
+    approvedFactIds: ['fact_imported_approval'],
+    designPatch: {}
+  });
+  assert.equal(Validator.validateEnvelope(envelope).valid, true);
+  envelope.records[0].facts[0].value = 'blues';
+  const invalid = Validator.validateEnvelope(envelope);
+  assert.equal(invalid.valid, false);
+  assert.ok(invalid.errors.some(error => error.includes('imported fact does not match its candidate fact')));
+});
+
+test('envelope rejects candidate status inconsistent with approval count', () => {
+  const record = Model.createRecord({ originalText: 'quiet folk song' });
+  record.analysisRuns.push({ analysisRunId: 'run_status_count', status: 'received' });
+  const envelope = Model.createEnvelope([record]);
+  envelope.analysisCandidates.push({
+    candidateId: 'candidate_status_count',
+    recordId: record.recordId,
+    analysisRunId: 'run_status_count',
+    status: 'approved',
+    facts: [{ id: 'candidate_fact_1', category: 'interpretation', field: 'genre', value: 'folk' }],
+    approvedFacts: [],
+    approvedFactIds: [],
+    designPatch: {}
+  });
+  assert.ok(Validator.validateEnvelope(envelope).errors.some(error => error.includes('approved count is inconsistent')));
+});
