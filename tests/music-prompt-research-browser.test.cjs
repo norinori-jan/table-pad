@@ -330,3 +330,99 @@ test('music research JSON export/import round-trips records and generation obser
   server.kill('SIGTERM');
  }
 });
+
+
+test('iterative generation commands, separate track/source evaluations, URL and JSON round-trip persist and compare',async()=>{
+ const server=spawn('python3',['-m','http.server','4179','--bind','127.0.0.1'],{stdio:'ignore'});
+ let browser;
+ try{
+  await new Promise((resolve,reject)=>{
+   const started=Date.now();
+   const poll=async()=>{try{const r=await fetch('http://127.0.0.1:4179/');if(r.ok)return resolve();}catch(_){}
+    if(Date.now()-started>15000)return reject(new Error('STATIC_SERVER_START_TIMEOUT'));setTimeout(poll,150);
+   };poll();
+  });
+  browser=await chromium.launch({headless:true,args:['--no-sandbox']});
+  const page=await browser.newPage({viewport:{width:390,height:844}});
+  const pageErrors=[];page.on('pageerror',e=>pageErrors.push(e.message));
+  await page.goto('http://127.0.0.1:4179/',{waitUntil:'domcontentloaded'});
+  await page.evaluate(async()=>{if(!('serviceWorker'in navigator))throw new Error('SERVICE_WORKER_UNAVAILABLE');await navigator.serviceWorker.ready;});
+  await page.reload({waitUntil:'domcontentloaded'});
+  await page.waitForSelector('#tp-workspace-nav [data-workspace="music"]',{timeout:15000});
+  await page.click('#tp-workspace-nav [data-workspace="music"]');
+  await page.waitForSelector('#mpr-root');
+  await page.click('#mpr-new');
+  await page.fill('#mpr-title','Three Notifications iterative test');
+  await page.fill('#mpr-text','Felt piano, four-note motif, subtle ambient pulse.');
+  await page.click('#mpr-save');
+  await page.click('#mpr-nav [data-page="compare"]');
+
+  await page.selectOption('#mpr-ob-service','Suno');
+  await page.fill('#mpr-ob-title','Three notifications baseline');
+  await page.fill('#mpr-ob-url','https://suno.com/s/aUuq5dKBNhvSlMAi');
+  await page.selectOption('#mpr-ob-stage','baseline');
+  await page.fill('#mpr-ob-finished-evaluation','静かな導入から自然に盛り上がる。');
+  await page.fill('#mpr-ob-source-evaluation','ピアノ主題の素材として利用を検討。');
+  await page.click('#mpr-ob-save');
+  let data=await page.evaluate(()=>JSON.parse(localStorage.getItem('tp_music_prompt_research_v1')));
+  assert.equal(data.generationObservations.length,1);
+  const baselineId=data.generationObservations[0].observationId;
+
+  await page.selectOption('#mpr-ob-service','Suno');
+  await page.fill('#mpr-ob-title','Three notifications with more bass');
+  await page.fill('#mpr-ob-url','https://suno.com/s/aUuq5dKBNhvSlMAi');
+  await page.selectOption('#mpr-ob-stage','iteration');
+  await page.fill('#mpr-ob-parent',baselineId);
+  await page.fill('#mpr-ob-command','Add more bass');
+  await page.selectOption('#mpr-ob-command-target','bass');
+  await page.fill('#mpr-ob-change','低音が増し、全体の重厚感が上がった。');
+  await page.fill('#mpr-ob-finished-evaluation','完成曲としては基準版より緊張感が強い。');
+  await page.fill('#mpr-ob-source-evaluation','低音パートを素材として再利用できるか確認したい。');
+  await page.selectOption('#mpr-ob-separation','partial');
+  await page.fill('#mpr-ob-parts','ピアノと低音は識別できた。弦は未確認。');
+  await page.click('#mpr-ob-save');
+
+  data=await page.evaluate(()=>JSON.parse(localStorage.getItem('tp_music_prompt_research_v1')));
+  assert.equal(data.generationObservations.length,2);
+  const iteration=data.generationObservations.find(x=>x.experimentStage==='iteration');
+  assert.ok(iteration);
+  assert.equal(iteration.parentObservationId,baselineId);
+  assert.equal(iteration.promptCommand,'Add more bass');
+  assert.equal(iteration.commandTarget,'bass');
+  assert.equal(iteration.generationUrl,'https://suno.com/s/aUuq5dKBNhvSlMAi');
+  assert.equal(iteration.finishedTrackEvaluation,'完成曲としては基準版より緊張感が強い。');
+  assert.equal(iteration.sourceMaterialEvaluation,'低音パートを素材として再利用できるか確認したい。');
+  assert.equal(iteration.separationStatus,'partial');
+  assert.equal(iteration.separatedPartsObservation,'ピアノと低音は識別できた。弦は未確認。');
+
+  await page.locator('#mpr-compare-results').getByText('Add more bass').waitFor();
+  await page.locator('#mpr-compare-results').getByText('完成曲としては基準版より緊張感が強い。').waitFor();
+  await page.locator('#mpr-compare-results').getByText('低音パートを素材として再利用できるか確認したい。').waitFor();
+  await page.locator('#mpr-compare-results').getByText('ピアノと低音は識別できた。弦は未確認。').waitFor();
+
+  const exported=await page.evaluate(()=>window.MusicPromptResearchStore.create().exportJSON());
+  const backup=JSON.parse(exported);
+  assert.equal(backup.generationObservations.length,2);
+  await page.evaluate(()=>localStorage.removeItem('tp_music_prompt_research_v1'));
+  page.once('dialog',dialog=>dialog.accept());
+  const [chooser]=await Promise.all([page.waitForEvent('filechooser'),page.click('#mpr-import')]);
+  await chooser.setFiles({name:'iterative-music-research.json',mimeType:'application/json',buffer:Buffer.from(exported,'utf8')});
+  await page.waitForFunction(()=>JSON.parse(localStorage.getItem('tp_music_prompt_research_v1')||'{}').generationObservations?.length===2);
+  const restored=await page.evaluate(()=>window.MusicPromptResearchStore.create().exportJSON());
+  assert.deepEqual(JSON.parse(restored).generationObservations,backup.generationObservations);
+  await page.locator('#mpr-compare-results').getByText('Add more bass').waitFor();
+  await page.reload({waitUntil:'domcontentloaded'});
+  await page.evaluate(async()=>{if(navigator.serviceWorker)await navigator.serviceWorker.ready;});
+  await page.waitForSelector('#tp-workspace-nav [data-workspace="music"]',{timeout:15000});
+  await page.click('#tp-workspace-nav [data-workspace="music"]');
+  await page.waitForSelector('#mpr-root');
+  await page.click('#mpr-nav [data-page="compare"]');
+  await page.locator('#mpr-compare-results').getByText('Add more bass').waitFor();
+  const afterReload=await page.evaluate(()=>JSON.parse(localStorage.getItem('tp_music_prompt_research_v1')));
+  assert.equal(afterReload.generationObservations.length,2);
+  assert.deepEqual(pageErrors,[]);
+ }finally{
+  if(browser)await browser.close();
+  server.kill('SIGTERM');
+ }
+});
