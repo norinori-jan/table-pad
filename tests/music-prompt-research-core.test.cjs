@@ -151,6 +151,29 @@ test('validator rejects occurrences without a section and invalid repeat targets
   assert.ok(errors.some(error => error.includes('occurrences[1].repeatOf: unknown occurrence reference')));
 });
 
+test('validator checks instrument role and relation references', () => {
+  const record = Model.createRecord({ originalText: 'accordion supports fiddle in verse' });
+  record.design.timeline.sectionDefinitions.push({ id: 'section_verse', name: 'Verse' });
+  record.design.timeline.occurrences.push({ occurrenceId: 'verse_1', sectionDefinitionId: 'section_verse' });
+  record.design.instruments.push(
+    { id: 'instrument_accordion', name: 'Accordion', roles: [{ role: 'lead', start: { sectionOccurrenceId: 'missing_occurrence' } }] },
+    { id: 'instrument_fiddle', name: 'Fiddle', roles: 'not-an-array' }
+  );
+  record.design.instrumentRelations.push({ fromInstrumentId: 'instrument_accordion', toInstrumentId: 'missing_instrument', sectionOccurrenceId: 'missing_occurrence' });
+  const errors = Validator.validateRecord(record).errors;
+  assert.ok(errors.some(error => error.includes('roles: must be an array')));
+  assert.ok(errors.some(error => error.includes('start.sectionOccurrenceId: unknown occurrence')));
+  assert.ok(errors.some(error => error.includes('toInstrumentId: unknown instrument')));
+  assert.ok(errors.some(error => error.includes('instrumentRelations[0].sectionOccurrenceId: unknown occurrence')));
+});
+
+test('validator rejects malformed instrument relation endpoints', () => {
+  const record = Model.createRecord({ originalText: 'instrument relation' });
+  record.design.instruments.push({ id: 'instrument_a', name: 'A' });
+  record.design.instrumentRelations.push({ fromInstrumentId: 'instrument_a', toInstrumentId: 'instrument_a' });
+  assert.ok(Validator.validateRecord(record).errors.some(error => error.includes('instruments must be different')));
+});
+
 test('validator rejects invalid timeline positions and reversed ranges', () => {
   const record = Model.createRecord({ originalText: 'verse' });
   record.design.timeline.sectionDefinitions.push({ id: 'section_verse', name: 'Verse' });
