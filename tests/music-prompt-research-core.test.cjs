@@ -151,6 +151,28 @@ test('validator rejects occurrences without a section and invalid repeat targets
   assert.ok(errors.some(error => error.includes('occurrences[1].repeatOf: unknown occurrence reference')));
 });
 
+test('validator rejects invalid timeline positions and reversed ranges', () => {
+  const record = Model.createRecord({ originalText: 'verse' });
+  record.design.timeline.sectionDefinitions.push({ id: 'section_verse', name: 'Verse' });
+  record.design.timeline.occurrences.push({
+    occurrenceId: 'verse_1', sectionDefinitionId: 'section_verse',
+    start: { bar: 4, beat: 2 }, end: { bar: 4, beat: 2 }
+  });
+  assert.ok(Validator.validateRecord(record).errors.some(error => error.includes('end must be after start')));
+  record.design.timeline.occurrences[0].start = { bar: 0, beat: 1 };
+  assert.ok(Validator.validateRecord(record).errors.some(error => error.includes('start: must contain bar')));
+});
+
+test('validator rejects cyclic repeatOf references', () => {
+  const record = Model.createRecord({ originalText: 'repeat' });
+  record.design.timeline.sectionDefinitions.push({ id: 'section_a', name: 'A' });
+  record.design.timeline.occurrences.push(
+    { occurrenceId: 'occ_a', sectionDefinitionId: 'section_a', repeatOf: 'occ_b' },
+    { occurrenceId: 'occ_b', sectionDefinitionId: 'section_a', repeatOf: 'occ_a' }
+  );
+  assert.ok(Validator.validateRecord(record).errors.some(error => error.includes('repeatOf cycle detected')));
+});
+
 test('validator rejects timeline occurrences referencing missing section definitions', () => {
   const record = Model.createRecord({ originalText: 'verse then chorus' });
   record.design.timeline.occurrences.push({
