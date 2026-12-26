@@ -1,6 +1,9 @@
 name: Music prompt research tests
 
 on:
+  push:
+    branches:
+      - feature/music-prompt-research-implementation
   pull_request:
     branches:
       - main
