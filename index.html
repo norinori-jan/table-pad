@@ -258,9 +258,46 @@ const KEY='tp_tables_v1', CUR='tp_cur';
 let tables=[], cur=null, sel={r:0,c:0}, hist=[], vr=null;
 const $=id=>document.getElementById(id);
 function uid(){return 't'+Date.now().toString(36)+Math.random().toString(36).slice(2,5)}
-function load(){try{tables=JSON.parse(localStorage.getItem(KEY)||'[]')}catch(e){tables=[]} cur=localStorage.getItem(CUR);}
+let storageFault=false, storageRaw=null;
+function showStorageFault(){
+  const banner=document.createElement('div');
+  banner.id='tp-storage-integrity-warning';
+  banner.setAttribute('role','alert');
+  banner.style.cssText='position:sticky;top:0;z-index:10020;margin:8px 12px;padding:12px;border:2px solid #ff6b6b;border-radius:10px;background:#351b22;color:#fff;font-size:13px;line-height:1.6';
+  banner.innerHTML='<b>保存データを安全のため保護しています</b><div>tp_tables_v1 のJSON形式または読み込みに問題があるため、既存データへの保存を停止しました。元データは上書きしていません。画面上の編集は保存されません。復旧前に元データを退避してください。</div><button type="button" id="tp-storage-copy" style="margin-top:8px">元データをコピー</button>';
+  const header=document.querySelector('body > header');
+  if(header)header.insertAdjacentElement('afterend',banner);else document.body.prepend(banner);
+  const button=banner.querySelector('#tp-storage-copy');
+  button.disabled=typeof storageRaw!=='string';
+  button.onclick=async()=>{
+    if(typeof storageRaw!=='string')return;
+    try{await navigator.clipboard.writeText(storageRaw);toast('元データをコピーしました');}
+    catch(_){const area=document.createElement('textarea');area.value=storageRaw;banner.appendChild(area);area.focus();area.select();toast('表示された元データをコピーしてください');}
+  };
+}
+function load(){
+  let raw=null;
+  try{
+    raw=localStorage.getItem(KEY);
+    const parsed=raw==null?[]:JSON.parse(raw);
+    if(!Array.isArray(parsed)||parsed.some(item=>!item||typeof item!=='object'||typeof item.id!=='string'||!Array.isArray(item.d)))throw new Error('INVALID_TABLE_STORAGE_SHAPE');
+    tables=parsed;
+    cur=localStorage.getItem(CUR);
+  }catch(e){
+    storageFault=true;
+    storageRaw=raw;
+    tables=[];
+    cur=null;
+    showStorageFault();
+  }
+}
 let GEN=0;
-function save(){GEN++;try{localStorage.setItem(KEY,JSON.stringify(tables));localStorage.setItem(CUR,cur||'')}catch(e){}}
+function save(){
+  if(storageFault){toast('保存停止中：元の表データを保護しています');return false;}
+  GEN++;
+  try{localStorage.setItem(KEY,JSON.stringify(tables));localStorage.setItem(CUR,cur||'');return true;}
+  catch(e){toast('保存に失敗しました。端末の保存領域を確認してください');return false;}
+}
 function T(){return tables.find(t=>t.id===cur)}
 function mk(title,rows,cols){const d=[];for(let r=0;r<rows;r++){d.push(Array(cols).fill(''))}return{id:uid(),title:title||'新しい表',d,header:true,at:Date.now()}}
 function toast(m){const t=$('toast');t.textContent=m;t.style.display='block';clearTimeout(toast.h);toast.h=setTimeout(()=>t.style.display='none',1800)}
