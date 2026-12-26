@@ -95,6 +95,12 @@
       }
     });
 
+    facts.forEach((fact, i) => {
+      if (!fact || fact.category !== 'unresolved') return;
+      const matches = unresolved.filter(item => item && item.factId === fact.id);
+      if (matches.length !== 1) errors.push('facts[' + i + ']: unresolved fact must have exactly one matching question');
+    });
+
     unresolved.forEach((item, i) => {
       const path = 'unresolved[' + i + ']';
       if (!isObject(item)) { errors.push(path + ': must be an object'); return; }
@@ -129,6 +135,21 @@
       else if (allowed && !allowed.includes(fact.category)) errors.push(path + ': invalid fact category');
     }
     const design = isObject(record.design) ? record.design : {};
+    // Validate fact references throughout the full design tree, including nested
+    // section, lyric, role, texture and future schema fields.
+    function walkDesign(node, path) {
+      if (Array.isArray(node)) {
+        node.forEach((item, index) => walkDesign(item, path + '[' + index + ']'));
+        return;
+      }
+      if (!isObject(node)) return;
+      Object.keys(node).forEach(key => {
+        const value = node[key];
+        if (/FactId$/.test(key) && value != null) checkFactRef(value, path + '.' + key);
+        else walkDesign(value, path + '.' + key);
+      });
+    }
+    walkDesign(design, 'design');
     if (isObject(design.theory)) {
       Object.keys(design.theory).forEach(key => {
         const value = design.theory[key];
