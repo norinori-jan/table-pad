@@ -181,15 +181,33 @@
           if (presenceFact && presenceFact.category === 'explicit') errors.push('design.instruments[' + i + '].presenceFactId: must reference a non-explicit fact');
           if (!['confirmed','needs_review','rejected'].includes(instrument.presenceStatus)) errors.push('design.instruments[' + i + '].presenceStatus: invalid');
         }
+        if (instrument.roles != null && !Array.isArray(instrument.roles)) {
+          errors.push('design.instruments[' + i + '].roles: must be an array');
+        }
         if (Array.isArray(instrument.roles)) instrument.roles.forEach((role, j) => {
-          if (role && role.factId) checkFactRef(role.factId, 'design.instruments[' + i + '].roles[' + j + '].factId');
+          const rolePath = 'design.instruments[' + i + '].roles[' + j + ']';
+          if (!isObject(role)) { errors.push(rolePath + ': must be an object'); return; }
+          if (typeof role.role !== 'string' || !role.role.trim()) errors.push(rolePath + '.role: required');
+          if (role.factId) checkFactRef(role.factId, rolePath + '.factId');
+          ['start','end'].forEach(edge => {
+            const point = role[edge];
+            if (point == null) return;
+            if (!isObject(point)) { errors.push(rolePath + '.' + edge + ': must be an object'); return; }
+            if (point.sectionOccurrenceId != null && (typeof point.sectionOccurrenceId !== 'string' || !point.sectionOccurrenceId.trim())) {
+              errors.push(rolePath + '.' + edge + '.sectionOccurrenceId: must be a non-empty string');
+            }
+          });
         });
       });
       if (Array.isArray(design.instrumentRelations)) design.instrumentRelations.forEach((rel, i) => {
-        if (!rel || typeof rel !== 'object') return;
+        const path = 'design.instrumentRelations[' + i + ']';
+        if (!isObject(rel)) { errors.push(path + ': must be an object'); return; }
         ['fromInstrumentId','toInstrumentId'].forEach(k => {
-          if (rel[k] && !instrumentIds.has(rel[k])) errors.push('design.instrumentRelations[' + i + '].' + k + ': unknown instrument');
+          if (typeof rel[k] !== 'string' || !rel[k].trim()) errors.push(path + '.' + k + ': required');
+          else if (!instrumentIds.has(rel[k])) errors.push(path + '.' + k + ': unknown instrument');
         });
+        if (rel.fromInstrumentId && rel.fromInstrumentId === rel.toInstrumentId) errors.push(path + ': instruments must be different');
+        if (rel.factId) checkFactRef(rel.factId, path + '.factId');
       });
     }
     if (!isObject(design.timeline)) {
@@ -244,6 +262,23 @@
       }
       occurrenceMap.forEach((_, id) => {
         if (!visitRepeat(id)) errors.push('design.timeline.occurrences: repeatOf cycle detected');
+      });
+      if (Array.isArray(design.instruments)) design.instruments.forEach((instrument, i) => {
+        if (!isObject(instrument) || !Array.isArray(instrument.roles)) return;
+        instrument.roles.forEach((role, j) => {
+          if (!isObject(role)) return;
+          ['start','end'].forEach(edge => {
+            const occurrenceId = role[edge] && role[edge].sectionOccurrenceId;
+            if (occurrenceId != null && !occurrenceIds.has(occurrenceId)) {
+              errors.push('design.instruments[' + i + '].roles[' + j + '].' + edge + '.sectionOccurrenceId: unknown occurrence');
+            }
+          });
+        });
+      });
+      if (Array.isArray(design.instrumentRelations)) design.instrumentRelations.forEach((rel, i) => {
+        if (isObject(rel) && rel.sectionOccurrenceId != null && !occurrenceIds.has(rel.sectionOccurrenceId)) {
+          errors.push('design.instrumentRelations[' + i + '].sectionOccurrenceId: unknown occurrence');
+        }
       });
     }
     if (record.musicType && record.musicType.factId) checkFactRef(record.musicType.factId, 'musicType.factId');
