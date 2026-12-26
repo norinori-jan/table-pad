@@ -236,3 +236,35 @@ test('store refuses a candidate ID being reassigned to another record', () => {
   assert.equal(store.listCandidates(first.recordId).length, 1);
   assert.equal(store.listCandidates(second.recordId).length, 0);
 });
+
+test('validator checks nested design fact references beyond known top-level fields', () => {
+  const record = validRecord();
+  record.design.timeline.sectionDefinitions.push({
+    id: 'section_intro',
+    name: 'Intro',
+    vocal: { factId: 'missing_vocal_fact' }
+  });
+  const result = Validator.validateRecord(record);
+  assert.equal(result.valid, false);
+  assert.ok(result.errors.some(error => error.includes('design.timeline.sectionDefinitions[0].vocal.factId: unknown fact reference')));
+});
+
+test('validator requires every unresolved fact to have exactly one question record', () => {
+  const record = Model.createRecord({ originalText: 'Repeat the final bar.' });
+  record.facts.push(Model.createFact({
+    id: 'fact_unresolved_repeat',
+    category: 'unresolved',
+    origin: 'prompt',
+    field: 'design.timeline.repeatPolicy',
+    value: null,
+    status: 'needs_review'
+  }));
+  assert.ok(Validator.validateRecord(record).errors.some(error => error.includes('unresolved fact must have exactly one matching question')));
+  record.unresolved.push(Model.addUnresolved(record, {
+    id: 'question_repeat',
+    factId: 'fact_unresolved_repeat',
+    targetPath: 'design.timeline.repeatPolicy',
+    question: 'What should repeat?'
+  }));
+  assert.equal(Validator.validateRecord(record).valid, true);
+});
