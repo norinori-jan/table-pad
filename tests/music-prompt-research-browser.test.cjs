@@ -201,3 +201,28 @@ test('corrupt music research storage shows recovery warning and preserves origin
   server.kill('SIGTERM');
  }
 });
+
+test('table storage rejects malformed rows and duplicate IDs without overwriting source',async()=>{
+ const server=spawn('python3',['-m','http.server','4176','--bind','127.0.0.1'],{stdio:'ignore'});
+ let browser;
+ const raw=JSON.stringify([{id:'same',title:'bad',d:[['ok'],null]},{id:'same',title:'duplicate',d:[['x']]}]);
+ try{
+  await new Promise((resolve,reject)=>{
+   const started=Date.now();
+   const poll=async()=>{try{const r=await fetch('http://127.0.0.1:4176/');if(r.ok)return resolve();}catch(_){}
+    if(Date.now()-started>15000)return reject(new Error('STATIC_SERVER_START_TIMEOUT'));setTimeout(poll,150);
+   };poll();
+  });
+  browser=await chromium.launch({headless:true,args:['--no-sandbox']});
+  const page=await browser.newPage();
+  await page.goto('http://127.0.0.1:4176/',{waitUntil:'domcontentloaded'});
+  await page.evaluate(value=>localStorage.setItem('tp_tables_v1',value),raw);
+  await page.reload({waitUntil:'domcontentloaded'});
+  await page.waitForSelector('#tp-storage-integrity-warning');
+  await page.click('#bNew');
+  assert.equal(await page.evaluate(()=>localStorage.getItem('tp_tables_v1')),raw);
+ }finally{
+  if(browser)await browser.close();
+  server.kill('SIGTERM');
+ }
+});
