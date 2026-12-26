@@ -88,6 +88,9 @@
         else next.records.push(JSON.parse(JSON.stringify(record)));
         next.analysisCandidates = Array.isArray(next.analysisCandidates) ? next.analysisCandidates : [];
         const candidateIndex = next.analysisCandidates.findIndex(item => item.candidateId === candidate.candidateId);
+        if (candidateIndex >= 0 && next.analysisCandidates[candidateIndex].recordId !== candidate.recordId) {
+          throw new Error('CANDIDATE_ID_RECORD_CONFLICT');
+        }
         if (candidateIndex >= 0) next.analysisCandidates[candidateIndex] = JSON.parse(JSON.stringify(candidate));
         else next.analysisCandidates.push(JSON.parse(JSON.stringify(candidate)));
         next.updatedAt = new Date().toISOString();
@@ -156,6 +159,9 @@
         const next = JSON.parse(JSON.stringify(envelope));
         next.generationObservations = Array.isArray(next.generationObservations) ? next.generationObservations : [];
         const index = next.generationObservations.findIndex(item => item.observationId === observation.observationId);
+        if (index >= 0 && next.generationObservations[index].recordId !== observation.recordId) {
+          throw new Error('OBSERVATION_ID_RECORD_CONFLICT');
+        }
         if (index >= 0) next.generationObservations[index] = JSON.parse(JSON.stringify(observation));
         else next.generationObservations.push(JSON.parse(JSON.stringify(observation)));
         next.updatedAt = new Date().toISOString();
@@ -173,6 +179,9 @@
         const next = JSON.parse(JSON.stringify(envelope));
         next.analysisCandidates = Array.isArray(next.analysisCandidates) ? next.analysisCandidates : [];
         const index = next.analysisCandidates.findIndex(item => item.candidateId === candidate.candidateId);
+        if (index >= 0 && next.analysisCandidates[index].recordId !== candidate.recordId) {
+          throw new Error('CANDIDATE_ID_RECORD_CONFLICT');
+        }
         if (index >= 0) next.analysisCandidates[index] = JSON.parse(JSON.stringify(candidate));
         else next.analysisCandidates.push(JSON.parse(JSON.stringify(candidate)));
         next.updatedAt = new Date().toISOString();
