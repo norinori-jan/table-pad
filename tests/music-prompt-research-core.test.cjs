@@ -423,6 +423,57 @@ test('older full backup without optional collections imports with empty collecti
  assert.deepEqual(incoming.analysisCandidates,[]);
 });
 
+
+test('full backup restores observations and analysis candidates with their record references', () => {
+  const sourceRecord = Model.createRecord({ originalText: 'quiet folk song' });
+  sourceRecord.analysisRuns.push({ analysisRunId: 'run_restore_candidate', status: 'received' });
+  const envelope = Model.createEnvelope([sourceRecord]);
+  envelope.generationObservations.push({
+    observationSchemaVersion: 'music-prompt-observation-v1',
+    observationId: 'observation_restore_1',
+    recordId: sourceRecord.recordId,
+    service: 'Suno',
+    observedAt: '2026-12-26T00:00:00.000Z',
+    title: 'First take',
+    chordsObservation: 'Am7 / D9'
+  });
+  envelope.analysisCandidates.push({
+    candidateId: 'candidate_restore_1',
+    recordId: sourceRecord.recordId,
+    analysisRunId: 'run_restore_candidate',
+    status: 'needs_review',
+    facts: [{ id: 'candidate_fact_restore', category: 'interpretation', field: 'design.basic.genre', value: 'folk' }],
+    approvedFacts: [],
+    approvedFactIds: [],
+    designPatch: {}
+  });
+  assert.equal(Validator.validateEnvelope(envelope).valid, true);
+  const input = JSON.stringify(envelope);
+  const data = new Map();
+  const storage = { getItem: key => data.has(key) ? data.get(key) : null, setItem: (key, value) => data.set(key, value) };
+  const store = Store.create({ storage });
+  const incoming = store.validateImport(input);
+  assert.equal(incoming.generationObservations[0].recordId, sourceRecord.recordId);
+  assert.equal(incoming.analysisCandidates[0].recordId, sourceRecord.recordId);
+  store.restore(input, 'replace');
+  const restored = store.read();
+  assert.deepEqual(restored.records, envelope.records);
+  assert.deepEqual(restored.generationObservations, envelope.generationObservations);
+  assert.deepEqual(restored.analysisCandidates, envelope.analysisCandidates);
+  assert.equal(restored.records[0].analysisRuns[0].analysisRunId, restored.analysisCandidates[0].analysisRunId);
+});
+
+test('full backup rejects explicitly malformed optional collections instead of silently dropping them', () => {
+  const record = Model.createRecord({ originalText: 'quiet folk song' });
+  const malformed = Model.createEnvelope([record]);
+  malformed.generationObservations = { unexpected: true };
+  const data = new Map();
+  const storage = { getItem: key => data.has(key) ? data.get(key) : null, setItem: (key, value) => data.set(key, value) };
+  const store = Store.create({ storage });
+  assert.throws(() => store.restore(JSON.stringify(malformed), 'replace'), /INVALID_IMPORT/);
+  assert.equal(data.has(Store.KEY), false);
+});
+
 test('explicit unsupported storage version remains rejected', () => {
  const storage=memory(),store=Store.create({storage});
  const record=Model.createRecord({originalText:'blues'});
