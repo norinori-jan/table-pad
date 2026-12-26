@@ -293,7 +293,7 @@
     if (typeof observation.observationId !== 'string' || !observation.observationId.trim()) errors.push('observationId: required');
     if (typeof observation.recordId !== 'string' || !observation.recordId.trim()) errors.push('recordId: required');
     ['service','observedAt'].forEach(key => { if (typeof observation[key] !== 'string' || !observation[key].trim()) errors.push(key + ': required'); });
-    ['generationId','generationUrl','title','lyricsObservation','melodyObservation','chorusObservation','chordsObservation','rhythmObservation','instrumentObservation','listeningEvaluation','notes'].forEach(key => {
+    ['generationId','generationUrl','title','lyricsObservation','melodyObservation','chorusObservation','chordsObservation','rhythmObservation','instrumentObservation','listeningEvaluation','notes','experimentStage','parentObservationId','promptCommand','commandTarget','changeObservation','finishedTrackEvaluation','sourceMaterialEvaluation','separationStatus','separatedPartsObservation'].forEach(key => {
       if (observation[key] != null && typeof observation[key] !== 'string') errors.push(key + ': must be a string');
     });
     return { valid: errors.length === 0, errors, warnings: [] };
