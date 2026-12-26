@@ -160,6 +160,7 @@ test('envelope validates approved candidate links against imported fact content'
     recordId: record.recordId,
     analysisRunId: 'run_approval_link',
     status: 'approved',
+    sourceTextHash: record.originalTextHash,
     facts: [{ id: 'candidate_fact_1', category: 'interpretation', field: 'design.basic.genre', value: 'folk' }],
     approvedFacts: [{ candidateFactId: 'candidate_fact_1', factId: 'fact_imported_approval', approvedAt: '2026-12-26T00:00:00.000Z' }],
     approvedFactIds: ['fact_imported_approval'],
@@ -187,4 +188,49 @@ test('envelope rejects candidate status inconsistent with approval count', () =>
     designPatch: {}
   });
   assert.ok(Validator.validateEnvelope(envelope).errors.some(error => error.includes('approved count is inconsistent')));
+});
+
+test('store refuses an observation ID being reassigned to another record', () => {
+  const data = new Map();
+  const storage = { getItem:k=>data.get(k)||null, setItem:(k,v)=>data.set(k,v) };
+  const store = Store.create({ storage });
+  const first = Model.createRecord({ originalText: 'first prompt' });
+  const second = Model.createRecord({ originalText: 'second prompt' });
+  store.saveRecord(first);
+  store.saveRecord(second);
+  const observation = {
+    observationSchemaVersion: 'music-prompt-observation-v1',
+    observationId: 'obs_stable',
+    recordId: first.recordId,
+    service: 'Suno',
+    observedAt: '2026-12-26T00:00:00.000Z'
+  };
+  store.saveObservation(observation);
+  assert.throws(() => store.saveObservation({ ...observation, recordId: second.recordId }), /OBSERVATION_ID_RECORD_CONFLICT/);
+  assert.equal(store.listObservations(first.recordId).length, 1);
+  assert.equal(store.listObservations(second.recordId).length, 0);
+});
+
+test('store refuses a candidate ID being reassigned to another record', () => {
+  const data = new Map();
+  const storage = { getItem:k=>data.get(k)||null, setItem:(k,v)=>data.set(k,v) };
+  const store = Store.create({ storage });
+  const first = Model.createRecord({ originalText: 'first prompt' });
+  const second = Model.createRecord({ originalText: 'second prompt' });
+  store.saveRecord(first);
+  store.saveRecord(second);
+  const candidate = {
+    candidateId: 'candidate_stable',
+    recordId: first.recordId,
+    analysisRunId: 'run_placeholder',
+    status: 'needs_review',
+    facts: [],
+    approvedFacts: [],
+    approvedFactIds: [],
+    designPatch: {}
+  };
+  store.saveCandidate(candidate);
+  assert.throws(() => store.saveCandidate({ ...candidate, recordId: second.recordId }), /CANDIDATE_ID_RECORD_CONFLICT/);
+  assert.equal(store.listCandidates(first.recordId).length, 1);
+  assert.equal(store.listCandidates(second.recordId).length, 0);
 });
