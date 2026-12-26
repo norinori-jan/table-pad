@@ -277,11 +277,29 @@
       const approvedIds = (Array.isArray(item.approvedFacts) ? item.approvedFacts : []).map(approval => approval && approval.factId).filter(Boolean);
       if (Array.isArray(item.approvedFactIds) && JSON.stringify(item.approvedFactIds.slice().sort()) !== JSON.stringify(approvedIds.slice().sort())) errors.push(p + '.approvedFactIds: must mirror approvedFacts factId values');
       approvedIds.forEach(id => {
+        const approval = (Array.isArray(item.approvedFacts) ? item.approvedFacts : []).find(entry => entry && entry.factId === id);
+        const candidateFact = approval && Array.isArray(item.facts) ? item.facts.find(entry => entry && entry.id === approval.candidateFactId) : null;
         const imported = record && record.facts.find(f => f && f.id === id);
-        if (!imported || imported.origin !== 'ai_analysis' || imported.analysisRunId !== item.analysisRunId) {
+        if (!imported || imported.id === (candidateFact && candidateFact.id) ||
+            imported.origin !== 'ai_analysis' || imported.analysisRunId !== item.analysisRunId) {
           errors.push(p + '.approvedFacts: must reference a separate imported AI fact from this analysis run (' + id + ')');
+          return;
+        }
+        if (candidateFact && (imported.category !== candidateFact.category ||
+            imported.field !== candidateFact.field ||
+            JSON.stringify(imported.value) !== JSON.stringify(candidateFact.value) ||
+            (imported.sourceText || '') !== (candidateFact.sourceText || '') ||
+            JSON.stringify(imported.sourceSpan || null) !== JSON.stringify(candidateFact.sourceSpan || null))) {
+          errors.push(p + '.approvedFacts: imported fact does not match its candidate fact (' + id + ')');
+        }
+        if (!approval || typeof approval.approvedAt !== 'string' || !approval.approvedAt) {
+          errors.push(p + '.approvedFacts: approval timestamp required (' + id + ')');
         }
       });
+      const approvedCount = Array.isArray(item.approvedFacts) ? item.approvedFacts.length : 0;
+      if (item.status === 'needs_review' && approvedCount !== 0) errors.push(p + '.status: needs_review candidate cannot contain approvals');
+      if (item.status === 'partially_approved' && (approvedCount === 0 || approvedCount >= (Array.isArray(item.facts) ? item.facts.length : 0))) errors.push(p + '.status: partially_approved count is inconsistent');
+      if (item.status === 'approved' && (approvedCount === 0 || approvedCount !== (Array.isArray(item.facts) ? item.facts.length : 0))) errors.push(p + '.status: approved count is inconsistent');
       if (item.designPatch != null && !isObject(item.designPatch)) errors.push(p + '.designPatch: must be an object');
       if (item.designPatch && Object.keys(item.designPatch).length) errors.push(p + '.designPatch: direct patches are unsupported; use individually reviewed facts');
     });
