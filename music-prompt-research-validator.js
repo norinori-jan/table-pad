@@ -272,9 +272,11 @@
           if (typeof approval.factId !== 'string' || !approval.factId) errors.push(p + '.approvedFacts[' + j + '].factId: required');
         });
       }
-      if (item.sourceTextHash && record && item.sourceTextHash !== record.originalTextHash) errors.push(p + '.sourceTextHash: does not match record originalTextHash');
+      if (typeof item.sourceTextHash !== 'string' || !item.sourceTextHash) errors.push(p + '.sourceTextHash: required');
+      else if (record && item.sourceTextHash !== record.originalTextHash) errors.push(p + '.sourceTextHash: does not match record originalTextHash');
       if (item.approvedFactIds != null && !Array.isArray(item.approvedFactIds)) errors.push(p + '.approvedFactIds: must be an array');
       const approvedIds = (Array.isArray(item.approvedFacts) ? item.approvedFacts : []).map(approval => approval && approval.factId).filter(Boolean);
+      if (new Set(approvedIds).size !== approvedIds.length) errors.push(p + '.approvedFacts: duplicate imported fact reference');
       if (Array.isArray(item.approvedFactIds) && JSON.stringify(item.approvedFactIds.slice().sort()) !== JSON.stringify(approvedIds.slice().sort())) errors.push(p + '.approvedFactIds: must mirror approvedFacts factId values');
       approvedIds.forEach(id => {
         const approval = (Array.isArray(item.approvedFacts) ? item.approvedFacts : []).find(entry => entry && entry.factId === id);
