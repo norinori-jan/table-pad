@@ -1,7 +1,7 @@
 # table-pad 機能棚卸し・整理方針
 
 - 調査対象：`feature/music-prompt-research-implementation` のGitHub上のソース
-- 調査基準HEAD：`0f787980a7e2aaea3a6d6fce39d95b2408682cfe`
+- 調査基準HEAD：`4d660b1fad50b4b868eb340fc59c5bd2248708b8`
 - 調査方法：`index.html`、Service Worker、ワークスペース、追加スクリプト、保存キー、テスト、ドキュメントの読み取り
 - 注意：Cloudflareの環境変数・秘密情報や、ユーザー端末上の実際の設定値は確認できない。未確認事項は「未確認」と記す。
 
@@ -49,6 +49,8 @@ table-padの中心は「表を作り、外部データを表へ取り込み、�
 - 表の入出力・同期設定
 
 主データは `localStorage: tp_tables_v1`、現在の表IDは `tp_cur`。この形式はアプリ全体の既存契約であり、音楽研究や新規モジュールの都合で直接変更しない。
+
+保存読込ではJSON配列・行配列・表IDの重複を検証する。不正形式・破損時は警告を表示し、元の `tp_tables_v1` を上書きせず、表の保存操作を停止する。選択中の表ID (`tp_cur`) の保存失敗は表本体の保存結果と分けて通知する。
 
 ### 3.2 内部ビュー
 
@@ -123,7 +125,7 @@ e-StatのアプリIDは `tp_estat_app_id_v1` に保存される。実際のAPI�
 | `music-prompt-research-ai-ui.js` | AI接続設定、解析実行、候補の個別承認 |
 | `music-prompt-research.js` | ライブラリ、原文登録、根拠レビュー、生成観察、比較、JSON入出力 |
 
-専用保存キーは `tp_music_prompt_research_v1`。既存の `tp_tables_v1` には保存しない。研究データは原文とfingerprint、facts（explicit / interpretation / suggestion / unresolved）、design、unresolved、analysisRuns、analysisCandidates、generationObservationsを分離する。
+専用保存キーは `tp_music_prompt_research_v1`。既存の `tp_tables_v1` には保存しない。 不正JSONまたはValidator不合格時は初期化・自動修復を行わず、画面初期化を止めて元データの退避案内を表示する（Workspace領域の生成後に警告を表示する）。研究データは原文とfingerprint、facts（explicit / interpretation / suggestion / unresolved）、design、unresolved、analysisRuns、analysisCandidates、generationObservationsを分離する。
 
 AIが作成したfactをexplicitとして扱わない。AI候補は個別承認し、設計データへ反映する。楽器の明示的な存在とAIによる存在推定も区別する。音源・音イベントは `soundSources[]` に個別に保持し、「その他の音源」へまとめない。音源バイナリの保存や、URLだけで音声を取得できるという前提は置かない。
 
