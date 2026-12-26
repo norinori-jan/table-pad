@@ -192,13 +192,18 @@
         });
       });
     }
-    if (isObject(design.timeline)) {
+    if (!isObject(design.timeline)) {
+      errors.push('design.timeline: must be an object');
+    } else {
+      if (!Array.isArray(design.timeline.sectionDefinitions)) errors.push('design.timeline.sectionDefinitions: must be an array');
+      if (!Array.isArray(design.timeline.occurrences)) errors.push('design.timeline.occurrences: must be an array');
       const defs = Array.isArray(design.timeline.sectionDefinitions) ? design.timeline.sectionDefinitions : [];
       const occs = Array.isArray(design.timeline.occurrences) ? design.timeline.occurrences : [];
       const defIds = uniqueIds(defs, 'design.timeline.sectionDefinitions', errors, 'id');
-      const occIds = uniqueIds(occs, 'design.timeline.occurrences', errors, 'occurrenceId');
+      uniqueIds(occs, 'design.timeline.occurrences', errors, 'occurrenceId');
       occs.forEach((o, i) => {
-        if (o && o.sectionDefinitionId && !defIds.has(o.sectionDefinitionId)) errors.push('design.timeline.occurrences[' + i + '].sectionDefinitionId: unknown section');
+        if (!isObject(o)) return;
+        if (o.sectionDefinitionId && !defIds.has(o.sectionDefinitionId)) errors.push('design.timeline.occurrences[' + i + '].sectionDefinitionId: unknown section');
       });
     }
     if (record.musicType && record.musicType.factId) checkFactRef(record.musicType.factId, 'musicType.factId');
