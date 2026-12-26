@@ -9,6 +9,14 @@
   const STATUSES = ['confirmed', 'needs_review', 'rejected'];
   const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
   const isObject = v => !!v && typeof v === 'object' && !Array.isArray(v);
+  function hashText(text) {
+    let hash = 2166136261;
+    for (const char of String(text)) {
+      hash ^= char.codePointAt(0);
+      hash = Math.imul(hash, 16777619);
+    }
+    return 'fnv1a32:' + (hash >>> 0).toString(16).padStart(8, '0');
+  }
   const uniqueIds = (items, path, errors, field) => {
     const ids = new Set();
     items.forEach((item, i) => {
@@ -70,8 +78,9 @@
             span.start < 0 || span.end < span.start || span.end > codePoints.length) {
           errors.push(path + '.sourceSpan: out of bounds or invalid');
         } else {
+          if (typeof fact.sourceText !== 'string') errors.push(path + '.sourceText: required when sourceSpan is present');
           const actual = codePoints.slice(span.start, span.end).join('');
-          if (actual !== String(fact.sourceText || '')) errors.push(path + '.sourceText: does not match sourceSpan');
+          if (typeof fact.sourceText === 'string' && actual !== fact.sourceText) errors.push(path + '.sourceText: does not match sourceSpan');
         }
       } else if (fact.category === 'explicit' && fact.origin === 'prompt') {
         errors.push(path + '.sourceSpan: explicit prompt fact requires source span');
@@ -172,7 +181,8 @@
       });
     }
     if (record.musicType && record.musicType.factId) checkFactRef(record.musicType.factId, 'musicType.factId');
-    if (record.originalTextHash && !/^([a-z0-9_-]+):/.test(record.originalTextHash)) warnings.push('originalTextHash: unrecognized hash format');
+    if (typeof record.originalText === 'string' && typeof record.originalTextHash === 'string' &&
+        record.originalTextHash !== hashText(record.originalText)) errors.push('originalTextHash: does not match originalText');
     return { valid: errors.length === 0, errors, warnings };
   }
   function validateObservation(observation) {
@@ -243,8 +253,11 @@
             if (!span || !Number.isInteger(span.start) || !Number.isInteger(span.end) ||
                 span.start < 0 || span.end < span.start || span.end > points.length) {
               errors.push(p + '.facts[' + j + '].sourceSpan: invalid Unicode code-point range');
-            } else if (points.slice(span.start, span.end).join('') !== String(fact.sourceText || '')) {
-              errors.push(p + '.facts[' + j + '].sourceText: does not match original prompt');
+            } else {
+              if (typeof fact.sourceText !== 'string') errors.push(p + '.facts[' + j + '].sourceText: required when sourceSpan is present');
+              else if (points.slice(span.start, span.end).join('') !== fact.sourceText) {
+                errors.push(p + '.facts[' + j + '].sourceText: does not match original prompt');
+              }
             }
           }
           if (fact.category === 'suggestion' && fact.sourceSpan != null) errors.push(p + '.facts[' + j + '].sourceSpan: suggestion cannot claim prompt evidence');
