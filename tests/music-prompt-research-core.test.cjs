@@ -276,7 +276,7 @@ test('AI candidate approval is individual and does not change design until fact 
   ] }, run, record, Model);
   const imported = Analysis.approveFact(record, candidate, 'candidate_folk', Model);
   assert.equal(imported.status, 'needs_review');
-  assert.equal(record.design.basic.genre, null);
+  assert.equal(record.design.basic.genre, undefined);
   assert.equal(candidate.status, 'partially_approved');
   assert.equal(candidate.approvedFacts.length, 1);
   assert.throws(() => Analysis.approveFact(record, candidate, 'candidate_folk', Model), /CANDIDATE_FACT_ALREADY_IMPORTED/);
