@@ -219,7 +219,8 @@
       const compareItems = all.flatMap(r => Store.listObservations(r.recordId).map(o => ({record:r,observation:o})));
       const comparePanel = document.createElement('div');
       comparePanel.className = 'panel';
-      comparePanel.innerHTML = '<h3>生成結果の比較</h3><div class="two"><div><label>研究対象で絞り込み</label><select id="mpr-compare-record"><option value="">すべての研究</option>'+all.map(r=>'<option value="'+esc(r.recordId)+'">'+esc(r.title)+'</option>').join('')+'</select></div><div><label>生成サービスで絞り込み</label><select id="mpr-compare-service"><option value="">すべてのサービス</option>'+Array.from(new Set(compareItems.map(x=>x.observation.service))).sort().map(s=>'<option value="'+esc(s)+'">'+esc(s)+'</option>').join('')+'</select></div></div><div id="mpr-compare-results"></div>';
+      const compareServices = Array.from(new Set(['Suno', 'Gemini', 'その他'].concat(compareItems.map(x => x.observation.service).filter(Boolean)))).sort();
+      comparePanel.innerHTML = '<h3>生成結果の比較</h3><div class="two"><div><label>研究対象で絞り込み</label><select id="mpr-compare-record"><option value="">すべての研究</option>'+all.map(r=>'<option value="'+esc(r.recordId)+'">'+esc(r.title)+'</option>').join('')+'</select></div><div><label>生成サービスで絞り込み</label><select id="mpr-compare-service"><option value="">すべてのサービス</option>'+compareServices.map(s=>'<option value="'+esc(s)+'">'+esc(s)+'</option>').join('')+'</select></div></div><div id="mpr-compare-results"></div>';
       const renderCompareResults = () => {
         const recordFilter = comparePanel.querySelector('#mpr-compare-record').value;
         const serviceFilter = comparePanel.querySelector('#mpr-compare-service').value;
