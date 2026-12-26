@@ -5,6 +5,14 @@ const Model = require('../music-prompt-research-model.js');
 const Validator = require('../music-prompt-research-validator.js');
 const Store = require('../music-prompt-research-store.js');
 
+function memory() {
+  const values = new Map();
+  return {
+    getItem(key) { return values.has(key) ? values.get(key) : null; },
+    setItem(key, value) { values.set(key, String(value)); }
+  };
+}
+
 function validRecord() {
   const text = 'A😀B 68 BPM';
   const record = Model.createRecord({ title: 'validator test', originalText: text });
