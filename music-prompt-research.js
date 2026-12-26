@@ -203,6 +203,10 @@
           <label>対象研究</label><select id="mpr-ob-record">${all.map(r=>`<option value="${esc(r.recordId)}">${esc(r.title)}</option>`).join('')}</select>
           <label>生成サービス</label><select id="mpr-ob-service"><option>Suno</option><option>Gemini</option><option>その他</option></select>
           <label>生成タイトル</label><input id="mpr-ob-title" placeholder="生成結果のタイトル（任意）">
+          <label>実験段階</label><select id="mpr-ob-stage"><option value="baseline">基準生成</option><option value="iteration">追加指示による再生成</option></select>
+          <label>比較元の生成記録ID（任意）</label><input id="mpr-ob-parent" placeholder="前の生成結果のID">
+          <label>追加指示・変更コマンド</label><input id="mpr-ob-command" placeholder="例：Add more bass / Make it acoustic / Increase the tempo">
+          <label>指示の対象</label><select id="mpr-ob-command-target"><option value="">未分類</option><option value="bass">低音・重低音</option><option value="timbre">音色・アコースティック</option><option value="tempo">テンポ・速度</option><option value="development">展開・盛り上がり</option><option value="rhythm">リズム・打楽器</option><option value="other">その他</option></select>
           <label>生成ID</label><input id="mpr-ob-id" placeholder="サービス側の生成ID（任意）">
           <label>生成URL（任意）</label><input id="mpr-ob-url" placeholder="URLから音声取得できるとは限りません">
           <label>歌詞の観察</label><textarea id="mpr-ob-lyrics" rows="2" placeholder="歌詞の傾向・好みとの一致など"></textarea>
@@ -212,6 +216,11 @@
           <label>リズムの観察</label><textarea id="mpr-ob-rhythm" rows="2"></textarea>
           <label>楽器・音色の観察</label><textarea id="mpr-ob-instruments" rows="2"></textarea>
           <label>聴取評価</label><textarea id="mpr-ob-evaluation" rows="2"></textarea>
+          <label>完成曲としての評価</label><textarea id="mpr-ob-finished-evaluation" rows="2" placeholder="曲としての魅力、雰囲気、展開、音質"></textarea>
+          <label>素材としての評価</label><textarea id="mpr-ob-source-evaluation" rows="2" placeholder="作曲素材としての使いやすさ、音色、再利用可能性"></textarea>
+          <label>追加指示による変化</label><textarea id="mpr-ob-change" rows="2" placeholder="変更前後で何がどう変わったか"></textarea>
+          <label>トラック分離の検証</label><select id="mpr-ob-separation"><option value="not_tested">未検証</option><option value="possible">分離できた</option><option value="partial">一部のみ分離</option><option value="failed">分離できなかった</option><option value="not_applicable">対象外</option></select>
+          <label>分離したパート・各パートの観察</label><textarea id="mpr-ob-parts" rows="2" placeholder="例：ピアノ、低音、弦、電子音。『その他』に一括せず、内容を個別に記録"></textarea>
           <label>その他のメモ</label><textarea id="mpr-ob-notes" rows="2"></textarea>
           <div class="actions"><button class="primary" id="mpr-ob-save">観察記録を保存</button></div>
         </div>`;
@@ -229,7 +238,7 @@
           (!serviceFilter || observation.service === serviceFilter)
         );
         comparePanel.querySelector('#mpr-compare-results').innerHTML = visible.length
-          ? '<p class="muted">'+visible.length+'件を比較表示中</p><div class="two">'+visible.map(({record:r,observation:o}) => '<div class="item"><b>'+esc(r.title)+'</b><p><span class="pill">'+esc(o.service)+'</span> '+esc(o.observedAt.slice(0,10))+'</p><dl><dt>生成タイトル</dt><dd>'+esc(o.title||'未記録')+'</dd><dt>生成ID</dt><dd>'+esc(o.generationId||'未記録')+'</dd><dt>生成URL</dt><dd>'+esc(o.generationUrl||'未記録')+'</dd><dt>歌詞</dt><dd>'+esc(o.lyricsObservation||'未記録')+'</dd><dt>メロディ</dt><dd>'+esc(o.melodyObservation||'未記録')+'</dd><dt>サビ</dt><dd>'+esc(o.chorusObservation||'未記録')+'</dd><dt>コード・和声</dt><dd>'+esc(o.chordsObservation||'未記録')+'</dd><dt>リズム</dt><dd>'+esc(o.rhythmObservation||'未記録')+'</dd><dt>楽器・音色</dt><dd>'+esc(o.instrumentObservation||'未記録')+'</dd><dt>聴取評価</dt><dd>'+esc(o.listeningEvaluation||'未記録')+'</dd><dt>メモ</dt><dd>'+esc(o.notes||'未記録')+'</dd></dl></div>').join('')+'</div>'
+          ? '<p class="muted">'+visible.length+'件を比較表示中</p><div class="two">'+visible.map(({record:r,observation:o}) => '<div class="item"><b>'+esc(r.title)+'</b><p><span class="pill">'+esc(o.service)+'</span> '+esc(o.observedAt.slice(0,10))+'</p><dl><dt>生成タイトル</dt><dd>'+esc(o.title||'未記録')+'</dd><dt>生成ID</dt><dd>'+esc(o.generationId||'未記録')+'</dd><dt>生成URL</dt><dd>'+esc(o.generationUrl||'未記録')+'</dd><dt>歌詞</dt><dd>'+esc(o.lyricsObservation||'未記録')+'</dd><dt>メロディ</dt><dd>'+esc(o.melodyObservation||'未記録')+'</dd><dt>サビ</dt><dd>'+esc(o.chorusObservation||'未記録')+'</dd><dt>コード・和声</dt><dd>'+esc(o.chordsObservation||'未記録')+'</dd><dt>リズム</dt><dd>'+esc(o.rhythmObservation||'未記録')+'</dd><dt>楽器・音色</dt><dd>'+esc(o.instrumentObservation||'未記録')+'</dd><dt>聴取評価</dt><dd>'+esc(o.listeningEvaluation||'未記録')+'</dd><dt>実験段階</dt><dd>'+esc(o.experimentStage||'baseline')+'</dd><dt>比較元</dt><dd>'+esc(o.parentObservationId||'未記録')+'</dd><dt>追加指示</dt><dd>'+esc(o.promptCommand||'未記録')+'</dd><dt>指示対象</dt><dd>'+esc(o.commandTarget||'未分類')+'</dd><dt>変化</dt><dd>'+esc(o.changeObservation||'未記録')+'</dd><dt>完成曲評価</dt><dd>'+esc(o.finishedTrackEvaluation||'未記録')+'</dd><dt>素材評価</dt><dd>'+esc(o.sourceMaterialEvaluation||'未記録')+'</dd><dt>分離状態</dt><dd>'+esc(o.separationStatus||'未検証')+'</dd><dt>分離パート</dt><dd>'+esc(o.separatedPartsObservation||'未記録')+'</dd><dt>メモ</dt><dd>'+esc(o.notes||'未記録')+'</dd></dl></div>').join('')+'</div>'
           : '<p class="muted">条件に一致する観察記録はありません。</p>';
       };
       comparePanel.querySelector('#mpr-compare-record').onchange=renderCompareResults;
@@ -244,6 +253,15 @@
           observationSchemaVersion:'music-prompt-observation-v1',observationId:Model.id('observation'),recordId,
           service:content.querySelector('#mpr-ob-service').value,
           title:content.querySelector('#mpr-ob-title').value.trim(),
+          experimentStage:content.querySelector('#mpr-ob-stage').value,
+          parentObservationId:content.querySelector('#mpr-ob-parent').value.trim(),
+          promptCommand:content.querySelector('#mpr-ob-command').value.trim(),
+          commandTarget:content.querySelector('#mpr-ob-command-target').value,
+          changeObservation:content.querySelector('#mpr-ob-change').value,
+          finishedTrackEvaluation:content.querySelector('#mpr-ob-finished-evaluation').value,
+          sourceMaterialEvaluation:content.querySelector('#mpr-ob-source-evaluation').value,
+          separationStatus:content.querySelector('#mpr-ob-separation').value,
+          separatedPartsObservation:content.querySelector('#mpr-ob-parts').value,
           generationId:content.querySelector('#mpr-ob-id').value.trim(),
           generationUrl:content.querySelector('#mpr-ob-url').value.trim()||null,
           lyricsObservation:content.querySelector('#mpr-ob-lyrics').value,
