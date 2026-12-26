@@ -173,3 +173,29 @@ test('corrupt tp_tables_v1 is preserved and all table writes are blocked',async(
   server.kill('SIGTERM');
  }
 });
+
+test('corrupt music research storage shows recovery warning and preserves original JSON',async()=>{
+ const server=spawn('python3',['-m','http.server','4175','--bind','127.0.0.1'],{stdio:'ignore'});
+ let browser;
+ const raw='{"storageVersion":1,"records":';
+ try{
+  await new Promise((resolve,reject)=>{
+   const started=Date.now();
+   const poll=async()=>{try{const r=await fetch('http://127.0.0.1:4175/');if(r.ok)return resolve();}catch(_){}
+    if(Date.now()-started>15000)return reject(new Error('STATIC_SERVER_START_TIMEOUT'));setTimeout(poll,150);
+   };poll();
+  });
+  browser=await chromium.launch({headless:true,args:['--no-sandbox']});
+  const page=await browser.newPage();
+  await page.goto('http://127.0.0.1:4175/',{waitUntil:'domcontentloaded'});
+  await page.evaluate(value=>localStorage.setItem('tp_music_prompt_research_v1',value),raw);
+  await page.reload({waitUntil:'domcontentloaded'});
+  await page.waitForSelector('#mpr-storage-integrity-error');
+  assert.equal(await page.locator('#mpr-storage-integrity-error').getAttribute('role'),'alert');
+  assert.equal(await page.locator('#mpr-storage-integrity-error textarea').inputValue(),raw);
+  assert.equal(await page.evaluate(()=>localStorage.getItem('tp_music_prompt_research_v1')),raw);
+ }finally{
+  if(browser)await browser.close();
+  server.kill('SIGTERM');
+ }
+});
