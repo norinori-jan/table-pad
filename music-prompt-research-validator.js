@@ -200,10 +200,18 @@
       const defs = Array.isArray(design.timeline.sectionDefinitions) ? design.timeline.sectionDefinitions : [];
       const occs = Array.isArray(design.timeline.occurrences) ? design.timeline.occurrences : [];
       const defIds = uniqueIds(defs, 'design.timeline.sectionDefinitions', errors, 'id');
-      uniqueIds(occs, 'design.timeline.occurrences', errors, 'occurrenceId');
+      const occurrenceIds = uniqueIds(occs, 'design.timeline.occurrences', errors, 'occurrenceId');
       occs.forEach((o, i) => {
-        if (!isObject(o)) return;
-        if (o.sectionDefinitionId && !defIds.has(o.sectionDefinitionId)) errors.push('design.timeline.occurrences[' + i + '].sectionDefinitionId: unknown section');
+        const path = 'design.timeline.occurrences[' + i + ']';
+        if (!isObject(o)) { errors.push(path + ': must be an object'); return; }
+        if (typeof o.sectionDefinitionId !== 'string' || !o.sectionDefinitionId.trim()) {
+          errors.push(path + '.sectionDefinitionId: required');
+        } else if (!defIds.has(o.sectionDefinitionId)) {
+          errors.push(path + '.sectionDefinitionId: unknown section');
+        }
+        if (o.repeatOf != null && (typeof o.repeatOf !== 'string' || !occurrenceIds.has(o.repeatOf))) {
+          errors.push(path + '.repeatOf: unknown occurrence reference');
+        }
       });
     }
     if (record.musicType && record.musicType.factId) checkFactRef(record.musicType.factId, 'musicType.factId');
