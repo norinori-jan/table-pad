@@ -123,8 +123,8 @@
           // Older full backups may omit collections introduced after their creation.
           parsed = Object.assign({}, parsed);
           if (parsed.storageVersion == null) parsed.storageVersion = Model.STORAGE_VERSION;
-          if (!Array.isArray(parsed.generationObservations)) parsed.generationObservations = [];
-          if (!Array.isArray(parsed.analysisCandidates)) parsed.analysisCandidates = [];
+          if (!Object.prototype.hasOwnProperty.call(parsed, 'generationObservations')) parsed.generationObservations = [];
+          if (!Object.prototype.hasOwnProperty.call(parsed, 'analysisCandidates')) parsed.analysisCandidates = [];
         }
 
         const checked = Validator.validateEnvelope(parsed);
