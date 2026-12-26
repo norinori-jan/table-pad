@@ -55,8 +55,10 @@
       if (!STATUSES.includes(fact.status)) errors.push(path + '.status: invalid');
       if (fact.category === 'unresolved' && fact.status !== 'needs_review') errors.push(path + ': unresolved facts must remain needs_review');
       if (fact.category === 'unresolved' && fact.status === 'confirmed') errors.push(path + ': unresolved cannot be confirmed');
-      if (fact.category === 'suggestion' && fact.status === 'confirmed' && !(fact.evidence && fact.evidence.userApproved === true)) {
-        errors.push(path + ': confirmed suggestion requires user approval evidence');
+      if (fact.status === 'confirmed' && fact.category !== 'explicit' &&
+          !(fact.evidence && fact.evidence.userApproved === true && fact.evidence.approvedBy === 'user' &&
+            typeof fact.evidence.approvedAt === 'string' && fact.evidence.approvedAt)) {
+        errors.push(path + ': confirmed non-explicit fact requires user approval evidence');
       }
       if (fact.origin === 'user_answer' && !(fact.evidence && fact.evidence.answerSource === 'user')) {
         errors.push(path + ': user_answer requires answer evidence');
