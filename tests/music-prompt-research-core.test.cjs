@@ -217,12 +217,14 @@ test('store refuses a candidate ID being reassigned to another record', () => {
   const store = Store.create({ storage });
   const first = Model.createRecord({ originalText: 'first prompt' });
   const second = Model.createRecord({ originalText: 'second prompt' });
+  first.analysisRuns.push({ analysisRunId: 'run_candidate_stable', status: 'received' });
   store.saveRecord(first);
   store.saveRecord(second);
   const candidate = {
     candidateId: 'candidate_stable',
     recordId: first.recordId,
-    analysisRunId: 'run_placeholder',
+    analysisRunId: 'run_candidate_stable',
+    sourceTextHash: first.originalTextHash,
     status: 'needs_review',
     facts: [],
     approvedFacts: [],
