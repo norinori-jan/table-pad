@@ -190,6 +190,8 @@ test('corrupt music research storage shows recovery warning and preserves origin
   await page.goto('http://127.0.0.1:4175/',{waitUntil:'domcontentloaded'});
   await page.evaluate(value=>localStorage.setItem('tp_music_prompt_research_v1',value),raw);
   await page.reload({waitUntil:'domcontentloaded'});
+  await page.waitForSelector('#tp-workspace-nav [data-workspace="music"]');
+  await page.click('#tp-workspace-nav [data-workspace="music"]');
   await page.waitForSelector('#mpr-storage-integrity-error');
   assert.equal(await page.locator('#mpr-storage-integrity-error').getAttribute('role'),'alert');
   assert.equal(await page.locator('#mpr-storage-integrity-error textarea').inputValue(),raw);
