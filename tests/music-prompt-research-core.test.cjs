@@ -389,3 +389,35 @@ test('validator requires every unresolved fact to have exactly one question reco
   });
   assert.equal(Validator.validateRecord(record).valid, true);
 });
+
+
+test('individual record JSON export can be imported as a one-record envelope', () => {
+ const storage=memory(),store=Store.create({storage});
+ const record=Model.createRecord({title:'Single record backup',originalText:'quiet shanty in 6/8'});
+ const individualJSON=JSON.stringify(record);
+ const incoming=store.validateImport(individualJSON);
+ assert.equal(incoming.storageVersion,Model.STORAGE_VERSION);
+ assert.equal(incoming.records.length,1);
+ assert.equal(incoming.records[0].recordId,record.recordId);
+ assert.deepEqual(incoming.generationObservations,[]);
+ assert.deepEqual(incoming.analysisCandidates,[]);
+ store.restore(individualJSON,'merge');
+ assert.equal(store.get(record.recordId).title,'Single record backup');
+});
+
+test('older full backup without optional collections imports with empty collections', () => {
+ const storage=memory(),store=Store.create({storage});
+ const record=Model.createRecord({originalText:'instrumental blues'});
+ const legacy={records:[record]};
+ const incoming=store.validateImport(JSON.stringify(legacy));
+ assert.equal(incoming.storageVersion,Model.STORAGE_VERSION);
+ assert.deepEqual(incoming.generationObservations,[]);
+ assert.deepEqual(incoming.analysisCandidates,[]);
+});
+
+test('explicit unsupported storage version remains rejected', () => {
+ const storage=memory(),store=Store.create({storage});
+ const record=Model.createRecord({originalText:'blues'});
+ const unsupported={storageVersion:99,records:[record],generationObservations:[],analysisCandidates:[]};
+ assert.throws(()=>store.validateImport(JSON.stringify(unsupported)),/INVALID_IMPORT/);
+});
