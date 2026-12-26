@@ -112,6 +112,21 @@
       validateImport(text) {
         let parsed;
         try { parsed = JSON.parse(String(text)); } catch (_) { throw new Error('INVALID_JSON'); }
+
+        // Individual record exports are intentionally smaller than full backups.
+        // Wrap them in the current envelope so the same validator and restore path apply.
+        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed) &&
+            typeof parsed.recordId === 'string' && parsed.schemaVersion === Model.RECORD_SCHEMA) {
+          parsed = Model.createEnvelope([parsed]);
+        } else if (parsed && typeof parsed === 'object' && !Array.isArray(parsed) &&
+                   Array.isArray(parsed.records)) {
+          // Older full backups may omit collections introduced after their creation.
+          parsed = Object.assign({}, parsed);
+          if (parsed.storageVersion == null) parsed.storageVersion = Model.STORAGE_VERSION;
+          if (!Array.isArray(parsed.generationObservations)) parsed.generationObservations = [];
+          if (!Array.isArray(parsed.analysisCandidates)) parsed.analysisCandidates = [];
+        }
+
         const checked = Validator.validateEnvelope(parsed);
         if (!checked.valid) {
           const error = new Error('INVALID_IMPORT');
