@@ -174,6 +174,46 @@ test('corrupt tp_tables_v1 is preserved and all table writes are blocked',async(
  }
 });
 
+test('table backup import rejects invalid shapes and preserves existing rows on storage failure',async()=>{
+ const server=spawn('python3',['-m','http.server','4177','--bind','127.0.0.1'],{stdio:'ignore'});
+ let browser;
+ try{
+  await new Promise((resolve,reject)=>{
+   const started=Date.now();
+   const poll=async()=>{try{const r=await fetch('http://127.0.0.1:4177/');if(r.ok)return resolve();}catch(_){}
+    if(Date.now()-started>15000)return reject(new Error('STATIC_SERVER_START_TIMEOUT'));setTimeout(poll,150);
+   };poll();
+  });
+  browser=await chromium.launch({headless:true,args:['--no-sandbox']});
+  const page=await browser.newPage();
+  await page.goto('http://127.0.0.1:4177/',{waitUntil:'domcontentloaded'});
+  await page.click('#bNew');
+  await page.locator('#tb input[data-r="0"][data-c="0"]').fill('preserve-me');
+  const before=await page.evaluate(()=>localStorage.getItem('tp_tables_v1'));
+  await page.click('#bIO');
+  await page.locator('#dta').fill(JSON.stringify([{id:'bad',title:'bad',d:[['ok'],null]}]));
+  await page.click('#dok');
+  await page.waitForTimeout(100);
+  assert.equal(await page.evaluate(()=>localStorage.getItem('tp_tables_v1')),before);
+  await page.click('#bIO');
+  await page.locator('#dta').fill(JSON.stringify([{id:'valid',title:'valid',d:[['ok']]}]));
+  await page.evaluate(()=>{
+   const original=Storage.prototype.setItem;
+   Storage.prototype.setItem=function(key,value){
+    if(key==='tp_tables_v1')throw new DOMException('quota','QuotaExceededError');
+    return original.call(this,key,value);
+   };
+  });
+  await page.click('#dok');
+  await page.waitForTimeout(100);
+  assert.equal(await page.evaluate(()=>localStorage.getItem('tp_tables_v1')),before);
+  assert.equal(await page.locator('#tb').getByText('preserve-me').count(),1);
+ }finally{
+  if(browser)await browser.close();
+  server.kill('SIGTERM');
+ }
+});
+
 test('corrupt music research storage shows recovery warning and preserves original JSON',async()=>{
  const server=spawn('python3',['-m','http.server','4175','--bind','127.0.0.1'],{stdio:'ignore'});
  let browser;
