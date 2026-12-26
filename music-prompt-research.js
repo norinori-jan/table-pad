@@ -7,6 +7,38 @@
     if (!window.MusicPromptResearchModel || !window.MusicPromptResearchStore || !window.MusicPromptResearchValidator) return;
     const Model = window.MusicPromptResearchModel;
     const Store = window.MusicPromptResearchStore.create();
+    try {
+      Store.read();
+    } catch (error) {
+      const pane = document.getElementById('tp-workspace-music');
+      if (pane && !document.getElementById('mpr-storage-integrity-error')) {
+        const warning = document.createElement('section');
+        warning.id = 'mpr-storage-integrity-error';
+        warning.setAttribute('role', 'alert');
+        warning.style.cssText = 'margin:12px;padding:14px;border:2px solid #ff6b6b;border-radius:12px;background:#351b22;color:#fff;line-height:1.6;overflow-wrap:anywhere';
+        const heading = document.createElement('h2');
+        heading.textContent = '音楽研究データを保護しています';
+        const message = document.createElement('p');
+        message.textContent = '保存データが破損しているか、現在の形式で読み込めません。自動修復や初期化は行わず、保存・編集を停止しました。ブラウザーの開発者ツール等で元データを退避してから復旧してください。';
+        const detail = document.createElement('p');
+        detail.textContent = '検出内容: ' + String(error && error.message || 'UNKNOWN').slice(0, 180);
+        const raw = document.createElement('textarea');
+        raw.readOnly = true;
+        raw.rows = 8;
+        raw.style.cssText = 'width:100%;background:#10141c;color:#fff;border:1px solid #7f4550;border-radius:8px;padding:8px;font:12px monospace';
+        try { raw.value = localStorage.getItem(window.MusicPromptResearchStore.KEY) || ''; } catch (_) {}
+        const copy = document.createElement('button');
+        copy.type = 'button';
+        copy.textContent = '元データをコピー';
+        copy.onclick = async () => {
+          try { await navigator.clipboard.writeText(raw.value); copy.textContent = 'コピーしました'; }
+          catch (_) { raw.focus(); raw.select(); copy.textContent = '選択しました。コピーしてください'; }
+        };
+        warning.append(heading, message, detail, raw, copy);
+        pane.appendChild(warning);
+      }
+      return;
+    }
     const style = document.createElement('style');
     style.textContent = `
       #mpr-root{position:relative;inset:auto;z-index:auto;width:100%;min-height:70vh;background:#0f1117;color:#eef1f7;display:none;overflow:auto;font:15px -apple-system,BlinkMacSystemFont,\"Hiragino Sans\",sans-serif}
