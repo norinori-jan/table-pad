@@ -145,3 +145,31 @@ test('music research workspace, unresolved resolution, design mapping and compar
   server.kill('SIGTERM');
  }
 });
+
+test('corrupt tp_tables_v1 is preserved and all table writes are blocked',async()=>{
+ const server=spawn('python3',['-m','http.server','4174','--bind','127.0.0.1'],{stdio:'ignore'});
+ let browser;
+ const raw='{"broken":';
+ try{
+  await new Promise((resolve,reject)=>{
+   const started=Date.now();
+   const poll=async()=>{try{const r=await fetch('http://127.0.0.1:4174/');if(r.ok)return resolve();}catch(_){}
+    if(Date.now()-started>15000)return reject(new Error('STATIC_SERVER_START_TIMEOUT'));setTimeout(poll,150);
+   };poll();
+  });
+  browser=await chromium.launch({headless:true,args:['--no-sandbox']});
+  const page=await browser.newPage();
+  await page.goto('http://127.0.0.1:4174/',{waitUntil:'domcontentloaded'});
+  await page.evaluate(value=>localStorage.setItem('tp_tables_v1',value),raw);
+  await page.reload({waitUntil:'domcontentloaded'});
+  await page.waitForSelector('#tp-storage-integrity-warning');
+  assert.equal(await page.locator('#tp-storage-integrity-warning').getAttribute('role'),'alert');
+  await page.click('#bNew');
+  await page.waitForTimeout(100);
+  assert.equal(await page.evaluate(()=>localStorage.getItem('tp_tables_v1')),raw);
+  assert.equal(await page.locator('#tp-storage-integrity-warning').isVisible(),true);
+ }finally{
+  if(browser)await browser.close();
+  server.kill('SIGTERM');
+ }
+});
