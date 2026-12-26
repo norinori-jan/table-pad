@@ -130,6 +130,26 @@ test('envelope rejects confirmed AI interpretation without user approval evidenc
   assert.ok(result.errors.some(error => error.includes('confirmed non-explicit fact requires user approval evidence')));
 });
 
+test('validator rejects malformed timeline containers and collections', () => {
+  const record = Model.createRecord({ originalText: 'verse then chorus' });
+  record.design.timeline.sectionDefinitions = 'not-an-array';
+  record.design.timeline.occurrences = { occurrenceId: 'not-an-array' };
+  const result = Validator.validateRecord(record);
+  assert.ok(result.errors.some(error => error.includes('design.timeline.sectionDefinitions: must be an array')));
+  assert.ok(result.errors.some(error => error.includes('design.timeline.occurrences: must be an array')));
+  record.design.timeline = null;
+  assert.ok(Validator.validateRecord(record).errors.some(error => error.includes('design.timeline: must be an object')));
+});
+
+test('validator rejects timeline occurrences referencing missing section definitions', () => {
+  const record = Model.createRecord({ originalText: 'verse then chorus' });
+  record.design.timeline.occurrences.push({
+    occurrenceId: 'occurrence_1',
+    sectionDefinitionId: 'missing_section'
+  });
+  assert.ok(Validator.validateRecord(record).errors.some(error => error.includes('sectionDefinitionId: unknown section')));
+});
+
 test('record rejects original text hash mismatch', () => {
   const record = validRecord();
   record.originalTextHash = 'fnv1a32:00000000';
