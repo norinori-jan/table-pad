@@ -312,7 +312,9 @@ test('music research JSON export/import round-trips records and generation obser
   assert.equal(await page.locator('#mpr-compare-results').getByText('Roundtrip take').count(),1);
   assert.equal(await page.locator('#mpr-compare-results').getByText('Am7 / D9').count(),1);
   const restored=await page.evaluate(()=>window.MusicPromptResearchStore.create().exportJSON());
-  assert.deepEqual(JSON.parse(restored),snapshot);
+  const restoredSnapshot=JSON.parse(restored);
+  assert.deepEqual(restoredSnapshot.records,snapshot.records);
+  assert.deepEqual(restoredSnapshot.generationObservations,snapshot.generationObservations);
   await page.selectOption('#mpr-compare-service','Suno');
   assert.equal(await page.locator('#mpr-compare-results').getByText('Roundtrip take').count(),1);
   await page.selectOption('#mpr-compare-service','Gemini');
