@@ -111,7 +111,7 @@
       const all = records().sort((a,b)=>String(b.updatedAt).localeCompare(String(a.updatedAt)));
       content.innerHTML = `
         <div class="panel"><h3>研究レコード</h3><p class="muted">原文を保持し、根拠と設計を分けて記録します。</p><button class="primary" id="mpr-new">＋ 新しい研究</button></div>
-        <div class="panel">${all.length ? all.map(r=>`<div class="item"><b>${esc(r.title)}</b><div class="muted">${esc(r.musicType && r.musicType.value || '曲種未判定')} ・ 更新 ${esc(r.updatedAt.slice(0,10))} ・ 根拠 ${r.facts.length}件 ・ 未確定 ${r.unresolved.length}件</div><p class="muted">${esc(r.originalText.slice(0,140))}</p><div class="actions"><button data-open="${esc(r.recordId)}">開く</button><button data-export="${esc(r.recordId)}">JSON出力</button><button class="danger" data-delete="${esc(r.recordId)}">削除</button></div></div>`).join('') : '<p class="muted">研究レコードはまだありません。</p>'}</div>`;
+        <div class="panel">${all.length ? all.map(r=>`<div class="item"><b>${esc(r.title)}</b><div class="muted">${esc(r.musicType && r.musicType.value || '曲種未判定')} ・ 更新 ${esc(r.updatedAt.slice(0,10))} ・ 根拠 ${r.facts.length}件 ・ 未確定 ${r.unresolved.length}件</div><p class="muted">${esc(r.originalText.slice(0,140))}</p><div class="actions"><button data-open="${esc(r.recordId)}">開く</button><button data-export="${esc(r.recordId)}">JSON出力・共有</button><button class="danger" data-delete="${esc(r.recordId)}">削除</button></div></div>`).join('') : '<p class="muted">研究レコードはまだありません。</p>'}</div>`;
       content.querySelector('#mpr-new').onclick = ()=>{page='analysis';draft='';refresh();};
       content.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>{selectedId=b.dataset.open;window.__mprSelectedId=selectedId;page='review';refresh();});
       content.querySelectorAll('[data-export]').forEach(b=>b.onclick=()=>download(b.dataset.export));
@@ -196,7 +196,7 @@
       const all=records();
       content.innerHTML=`
         <div class="panel"><h3>比較・バックアップ</h3><p class="muted">プロンプト研究と生成後の観察記録を分けて保存します。Suno / Gemini等の結果について、歌詞・メロディ・サビ・コード・リズム・楽器・聴取評価を比較できます。</p>
-          <div class="actions"><button class="primary" id="mpr-all-export">全件JSONを保存</button><button id="mpr-import">JSONを読み込む</button><input id="mpr-file" type="file" accept="application/json,.json" hidden></div>
+          <div class="actions"><button class="primary" id="mpr-all-export">全件JSONを書き出す・共有</button><button id="mpr-import">JSONを読み込む</button><input id="mpr-file" type="file" accept="application/json,.json" hidden></div>
           <p class="muted">${all.length}件の研究レコードを保存中。</p>
         </div>
         <div class="panel"><h3>生成結果の観察記録</h3>
@@ -287,10 +287,36 @@
     }
     function download(recordId) {
       const record=Store.get(recordId);if(!record)return;
-      saveFile(record.title.replace(/[\\/:*?"<>|]/g,'_')+'.json',JSON.stringify(record,null,2));
+      saveFile(safeFilePart(record.title)+'-'+safeFilePart(record.recordId)+'-'+exportTimestamp()+'.json',JSON.stringify(record,null,2));
     }
-    function downloadAll(){saveFile('music-prompt-research-backup.json',Store.exportJSON());}
-    function saveFile(name,text){const blob=new Blob([text],{type:'application/json;charset=utf-8'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
+    function downloadAll(){saveFile('music-prompt-research-backup-'+exportTimestamp()+'.json',Store.exportJSON());}
+    function exportTimestamp(){
+      const d=new Date();
+      const pad=n=>String(n).padStart(2,'0');
+      return d.getFullYear()+pad(d.getMonth()+1)+pad(d.getDate())+'-'+pad(d.getHours())+pad(d.getMinutes())+pad(d.getSeconds())+'-'+String(d.getMilliseconds()).padStart(3,'0');
+    }
+    function safeFilePart(value){
+      return String(value||'research').replace(/[\\/:*?"<>|]/g,'_').replace(/\\s+/g,'-').slice(0,60)||'research';
+    }
+    async function saveFile(name,text){
+      const blob=new Blob([text],{type:'application/json;charset=utf-8'});
+      try{
+        if(typeof File!=='undefined'&&typeof navigator.share==='function'){
+          const file=new File([blob],name,{type:'application/json'});
+          if(typeof navigator.canShare==='function'&&navigator.canShare({files:[file]})){
+            await navigator.share({files:[file],title:'音楽プロンプト研究 JSON'});
+            return;
+          }
+        }
+      }catch(error){
+        if(error&&error.name==='AbortError')return;
+      }
+      const url=URL.createObjectURL(blob);
+      const a=document.createElement('a');
+      a.href=url;a.download=name;a.style.display='none';
+      document.body.appendChild(a);a.click();a.remove();
+      setTimeout(()=>URL.revokeObjectURL(url),30000);
+    }
     root.style.display = musicPane.hidden ? 'none' : 'block';
     window.addEventListener('tablepad:workspacechange', event => {
       const active = event.detail && event.detail.workspace === 'music';
