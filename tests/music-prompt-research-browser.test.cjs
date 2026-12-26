@@ -207,7 +207,7 @@ test('table backup import rejects invalid shapes and preserves existing rows on 
   await page.click('#dok');
   await page.waitForTimeout(100);
   assert.equal(await page.evaluate(()=>localStorage.getItem('tp_tables_v1')),before);
-  assert.equal(await page.locator('#tb').getByText('preserve-me').count(),1);
+  assert.equal(await page.locator('#tb input[data-r="0"][data-c="0"]').inputValue(),'preserve-me');
  }finally{
   if(browser)await browser.close();
   server.kill('SIGTERM');
