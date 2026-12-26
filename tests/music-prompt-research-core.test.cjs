@@ -271,7 +271,7 @@ test('AI candidate approval is individual and does not change design until fact 
   const run = { analysisRunId: 'run_ai_approval', status: 'received' };
   record.analysisRuns.push(run);
   const candidate = Analysis.createCandidate({ summary: 'genre candidate', facts: [
-    { id: 'candidate_folk', category: 'interpretation', field: 'design.basic.genre', value: 'folk', sourceText: 'folk', sourceSpan: { start: 9, end: 13 } },
+    { id: 'candidate_folk', category: 'interpretation', field: 'design.basic.genre', value: 'folk', sourceText: 'folk', sourceSpan: { start: 8, end: 12 } },
     { id: 'candidate_mood', category: 'suggestion', field: 'design.basic.emotionalIntent', value: 'wistful', sourceText: '', sourceSpan: null }
   ] }, run, record, Model);
   const imported = Analysis.approveFact(record, candidate, 'candidate_folk', Model);
