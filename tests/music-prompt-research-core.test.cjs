@@ -141,6 +141,16 @@ test('validator rejects malformed timeline containers and collections', () => {
   assert.ok(Validator.validateRecord(record).errors.some(error => error.includes('design.timeline: must be an object')));
 });
 
+test('validator rejects occurrences without a section and invalid repeat targets', () => {
+  const record = Model.createRecord({ originalText: 'verse repeat' });
+  record.design.timeline.occurrences.push({ occurrenceId: 'occurrence_1' });
+  record.design.timeline.occurrences.push({ occurrenceId: 'occurrence_2', sectionDefinitionId: 'section_verse', repeatOf: 'missing_occurrence' });
+  const errors = Validator.validateRecord(record).errors;
+  assert.ok(errors.some(error => error.includes('occurrences[0].sectionDefinitionId: required')));
+  assert.ok(errors.some(error => error.includes('occurrences[1].sectionDefinitionId: unknown section')));
+  assert.ok(errors.some(error => error.includes('occurrences[1].repeatOf: unknown occurrence reference')));
+});
+
 test('validator rejects timeline occurrences referencing missing section definitions', () => {
   const record = Model.createRecord({ originalText: 'verse then chorus' });
   record.design.timeline.occurrences.push({
