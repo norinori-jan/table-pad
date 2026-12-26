@@ -426,3 +426,56 @@ test('iterative generation commands, separate track/source evaluations, URL and 
   server.kill('SIGTERM');
  }
 });
+
+
+test('JSON export uses unique timestamped filenames and offers iOS file sharing when supported',async()=>{
+ const server=spawn('python3',['-m','http.server','4180','--bind','127.0.0.1'],{stdio:'ignore'});
+ let browser;
+ try{
+  await new Promise((resolve,reject)=>{
+   const started=Date.now();
+   const poll=async()=>{try{const r=await fetch('http://127.0.0.1:4180/');if(r.ok)return resolve();}catch(_){} 
+    if(Date.now()-started>15000)return reject(new Error('STATIC_SERVER_START_TIMEOUT'));setTimeout(poll,150);
+   };poll();
+  });
+  browser=await chromium.launch({headless:true,args:['--no-sandbox']});
+  const page=await browser.newPage({viewport:{width:390,height:844}});
+  await page.goto('http://127.0.0.1:4180/',{waitUntil:'domcontentloaded'});
+  await page.evaluate(async()=>{if(navigator.serviceWorker)await navigator.serviceWorker.ready;});
+  await page.reload({waitUntil:'domcontentloaded'});
+  await page.waitForSelector('#tp-workspace-nav [data-workspace="music"]',{timeout:15000});
+  await page.click('#tp-workspace-nav [data-workspace="music"]');
+  await page.waitForSelector('#mpr-root');
+  await page.click('#mpr-new');
+  await page.fill('#mpr-title','Export filename test');
+  await page.fill('#mpr-text','A test prompt for JSON export.');
+  await page.click('#mpr-save');
+
+  await page.evaluate(()=>{
+   window.__sharedFiles=[];
+   Object.defineProperty(navigator,'canShare',{configurable:true,value:({files})=>Array.isArray(files)&&files.length===1});
+   Object.defineProperty(navigator,'share',{configurable:true,value:async({files})=>{
+    window.__sharedFiles.push({name:files[0].name,type:files[0].type,contentPromise:files[0].text()});
+   }});
+  });
+  await page.click('#mpr-nav [data-page="compare"]');
+  await page.click('#mpr-all-export');
+  await page.waitForFunction(()=>window.__sharedFiles.length===1);
+  const full=await page.evaluate(async()=>({...window.__sharedFiles[0],content:await window.__sharedFiles[0].contentPromise}));
+  assert.match(full.name,/^music-prompt-research-backup-\\d{8}-\\d{6}-\\d{3}\\.json$/);
+  assert.equal(full.type,'application/json');
+  assert.equal(JSON.parse(full.content).records.length,1);
+
+  await page.click('#mpr-nav [data-page="library"]');
+  await page.waitForSelector('[data-export]');
+  await page.evaluate(()=>{
+   Object.defineProperty(navigator,'canShare',{configurable:true,value:()=>false});
+   Object.defineProperty(navigator,'share',{configurable:true,value:undefined});
+  });
+  const [download]=await Promise.all([page.waitForEvent('download'),page.locator('[data-export]').first().click()]);
+  assert.match(download.suggestedFilename(),/^Export-filename-test-.*-\\d{8}-\\d{6}-\\d{3}\\.json$/);
+ }finally{
+  if(browser)await browser.close();
+  server.kill('SIGTERM');
+ }
+});
