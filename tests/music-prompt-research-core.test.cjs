@@ -265,6 +265,52 @@ test('envelope rejects candidate status inconsistent with approval count', () =>
   assert.ok(Validator.validateEnvelope(envelope).errors.some(error => error.includes('approved count is inconsistent')));
 });
 
+test('AI candidate approval is individual and does not change design until fact confirmation', () => {
+  const Analysis = require('../music-prompt-research-analysis.js');
+  const record = Model.createRecord({ originalText: 'A quiet folk song' });
+  const run = { analysisRunId: 'run_ai_approval', status: 'received' };
+  record.analysisRuns.push(run);
+  const candidate = Analysis.createCandidate({ summary: 'genre candidate', facts: [
+    { id: 'candidate_folk', category: 'interpretation', field: 'design.basic.genre', value: 'folk', sourceText: 'folk', sourceSpan: { start: 9, end: 13 } },
+    { id: 'candidate_mood', category: 'suggestion', field: 'design.basic.emotionalIntent', value: 'wistful', sourceText: '', sourceSpan: null }
+  ] }, run, record, Model);
+  const imported = Analysis.approveFact(record, candidate, 'candidate_folk', Model);
+  assert.equal(imported.status, 'needs_review');
+  assert.equal(record.design.basic.genre, null);
+  assert.equal(candidate.status, 'partially_approved');
+  assert.equal(candidate.approvedFacts.length, 1);
+  assert.throws(() => Analysis.approveFact(record, candidate, 'candidate_folk', Model), /CANDIDATE_FACT_ALREADY_IMPORTED/);
+  Analysis.setFactStatus(record, imported.id, 'confirmed', 'user');
+  assert.equal(record.design.basic.genre.value, 'folk');
+  assert.equal(record.design.basic.genre.factId, imported.id);
+  assert.equal(record.design.basic.genre.status, 'confirmed');
+  assert.equal(Validator.validateRecord(record).valid, true);
+});
+
+test('AI candidate approval leaves stored data unchanged when atomic save fails', () => {
+  const Analysis = require('../music-prompt-research-analysis.js');
+  const data = new Map();
+  let failWrites = false;
+  const storage = { getItem:k=>data.get(k)||null, setItem:(k,v)=>{ if(failWrites) throw new Error('quota'); data.set(k,v); } };
+  const store = Store.create({ storage });
+  const record = Model.createRecord({ originalText: 'quiet folk song' });
+  record.analysisRuns.push({ analysisRunId: 'run_atomic_approval', status: 'received' });
+  const candidate = Analysis.createCandidate({ facts: [
+    { id: 'candidate_atomic', category: 'suggestion', field: 'design.basic.genre', value: 'folk', sourceText: '', sourceSpan: null }
+  ] }, record.analysisRuns[0], record, Model);
+  store.saveAnalysisResult(record, candidate);
+  const before = store.exportJSON();
+  const changedRecord = store.get(record.recordId);
+  const changedCandidate = store.listCandidates(record.recordId)[0];
+  Analysis.approveFact(changedRecord, changedCandidate, 'candidate_atomic', Model);
+  failWrites = true;
+  assert.throws(() => store.saveAnalysisResult(changedRecord, changedCandidate), /STORAGE_WRITE_FAILED/);
+  failWrites = false;
+  assert.equal(store.exportJSON(), before);
+  assert.equal(store.get(record.recordId).facts.length, 0);
+  assert.equal(store.listCandidates(record.recordId)[0].approvedFacts.length, 0);
+});
+
 test('store refuses an observation ID being reassigned to another record', () => {
   const data = new Map();
   const storage = { getItem:k=>data.get(k)||null, setItem:(k,v)=>data.set(k,v) };
