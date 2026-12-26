@@ -9,13 +9,25 @@
   ];
   const NEWS_IDS = ['tpnl-root', 'tpnc-open', 'tpnc-cover'];
   const TABLE_IDS = [
-    'views','tabs','title','wrap','hint','bar','cv','fv','dv','lv','sv','xv','zv',
-    'jqa','resource-tools','rSearch','rSummary','resource-grid'
+    'views','tabs','slBan','title','wrap','hint','tsl','bar','cv','fv','dv','lv','sv','xv','zv','rv',
+    
   ];
 
   function init() {
     const header = document.querySelector('body > header');
     if (!header || document.getElementById('tp-workspace-nav')) return;
+
+    const workspaceStyle = document.createElement('style');
+    workspaceStyle.id = 'tp-workspace-style';
+    workspaceStyle.textContent = `
+      #tp-workspace-nav{display:flex;gap:6px;overflow-x:auto;padding:8px 10px;background:var(--p,#181b24);border-bottom:1px solid var(--bd,#39445b);-webkit-overflow-scrolling:touch}
+      #tp-workspace-nav button{flex:0 0 auto;min-height:38px;padding:8px 11px;border:1px solid var(--bd,#39445b);border-radius:9px;background:var(--bg,#10141c);color:var(--tx,#eef1f7);font:600 13px -apple-system,BlinkMacSystemFont,"Hiragino Sans",sans-serif}
+      #tp-workspace-nav button.on{background:var(--blue,#2769ad);border-color:var(--blue,#2769ad);color:#fff}
+      #tp-workspaces{width:100%;min-width:0}
+      .tp-workspace{width:100%;min-width:0}
+      #tp-workspace-music{padding:0}
+    `;
+    document.head.appendChild(workspaceStyle);
 
     const nav = document.createElement('nav');
     nav.id = 'tp-workspace-nav';
@@ -23,13 +35,14 @@
     nav.innerHTML = [
       '<button type="button" data-workspace="table" class="on" aria-pressed="true">▦ 表・分析</button>',
       '<button type="button" data-workspace="official" aria-pressed="false">🏛 公的データ</button>',
-      '<button type="button" data-workspace="news" aria-pressed="false">🌐 ニュース</button>'
+      '<button type="button" data-workspace="news" aria-pressed="false">🌐 ニュース</button>',
+      '<button type="button" data-workspace="music" aria-pressed="false">♫ 音楽研究</button>'
     ].join('');
 
     const host = document.createElement('div');
     host.id = 'tp-workspaces';
     const panes = {};
-    [['table','tp-workspace-table'],['official','tp-workspace-official'],['news','tp-workspace-news']].forEach(([key,id]) => {
+    [['table','tp-workspace-table'],['official','tp-workspace-official'],['news','tp-workspace-news'],['music','tp-workspace-music']].forEach(([key,id]) => {
       const pane = document.createElement('section');
       pane.id = id;
       pane.className = 'tp-workspace';
@@ -45,17 +58,17 @@
     function moveKnown(root) {
       if (!root || root === nav || root === host || root === header) return;
       if (root.id && GOV_IDS.includes(root.id)) {
-        panes.official.appendChild(root);
+        if (root.parentElement !== panes.official) panes.official.appendChild(root);
         root.classList.add('tp-workspace-item');
         return;
       }
       if (root.id && NEWS_IDS.includes(root.id)) {
-        panes.news.appendChild(root);
+        if (root.parentElement !== panes.news) panes.news.appendChild(root);
         root.classList.add('tp-workspace-item');
         return;
       }
       if (root.id && TABLE_IDS.includes(root.id)) {
-        panes.table.appendChild(root);
+        if (root.parentElement !== panes.table) panes.table.appendChild(root);
         return;
       }
       if (root.nodeType === 1 && root.matches('main, #app')) {

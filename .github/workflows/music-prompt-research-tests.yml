@@ -1,0 +1,35 @@
+name: Music prompt research tests
+
+on:
+  push:
+    branches:
+      - feature/music-prompt-research-implementation
+  pull_request:
+    branches:
+      - main
+
+jobs:
+  core-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Syntax checks
+        run: |
+          node --check music-prompt-research-model.js
+          node --check music-prompt-research-validator.js
+          node --check music-prompt-research-store.js
+          node --check music-prompt-research.js
+          node --check music-prompt-research-analysis.js
+          node --check music-prompt-research-ai-ui.js
+          node --check music-prompt-research-ai.js
+      - name: Core tests
+        run: node --test tests/music-prompt-research-ai.test.cjs tests/music-prompt-research-core.test.cjs tests/music-prompt-research-analysis.test.cjs tests/music-prompt-research-persistence.test.cjs
+      - name: Install browser test runtime
+        run: |
+          npm install --no-save --package-lock=false playwright
+          npx playwright install --with-deps chromium
+      - name: Browser end-to-end test
+        run: node --test tests/music-prompt-research-browser.test.cjs
