@@ -296,7 +296,7 @@
       return d.getFullYear()+pad(d.getMonth()+1)+pad(d.getDate())+'-'+pad(d.getHours())+pad(d.getMinutes())+pad(d.getSeconds())+'-'+String(d.getMilliseconds()).padStart(3,'0');
     }
     function safeFilePart(value){
-      return String(value||'research').replace(/[\\/:*?"<>|]/g,'_').replace(/\\s+/g,'-').slice(0,60)||'research';
+      return String(value||'research').replace(/[\\/:*?"<>|]/g,'_').replace(/\s+/g,'-').slice(0,60)||'research';
     }
     async function saveFile(name,text){
       const blob=new Blob([text],{type:'application/json;charset=utf-8'});
