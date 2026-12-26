@@ -145,7 +145,7 @@
       if (!isObject(node)) return;
       Object.keys(node).forEach(key => {
         const value = node[key];
-        if (/FactId$/.test(key) && value != null) checkFactRef(value, path + '.' + key);
+        if (/factId$/i.test(key) && value != null) checkFactRef(value, path + '.' + key);
         else walkDesign(value, path + '.' + key);
       });
     }
