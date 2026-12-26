@@ -219,7 +219,21 @@
       const compareItems = all.flatMap(r => Store.listObservations(r.recordId).map(o => ({record:r,observation:o})));
       const comparePanel = document.createElement('div');
       comparePanel.className = 'panel';
-      comparePanel.innerHTML = '<h3>サービス別比較</h3>' + (compareItems.length ? '<div class="two">' + compareItems.map(({record:r,observation:o}) => '<div class="item"><b>'+esc(r.title)+'</b><p><span class="pill">'+esc(o.service)+'</span> '+esc(o.observedAt.slice(0,10))+'</p><dl><dt>生成ID</dt><dd>'+esc(o.generationId||'未記録')+'</dd><dt>生成URL</dt><dd>'+esc(o.generationUrl||'未記録')+'</dd><dt>歌詞</dt><dd>'+esc(o.lyricsObservation||'未記録')+'</dd><dt>メロディ</dt><dd>'+esc(o.melodyObservation||'未記録')+'</dd><dt>サビ</dt><dd>'+esc(o.chorusObservation||'未記録')+'</dd><dt>コード・和声</dt><dd>'+esc(o.chordsObservation||'未記録')+'</dd><dt>リズム</dt><dd>'+esc(o.rhythmObservation||'未記録')+'</dd><dt>楽器・音色</dt><dd>'+esc(o.instrumentObservation||'未記録')+'</dd><dt>聴取評価</dt><dd>'+esc(o.listeningEvaluation||'未記録')+'</dd><dt>メモ</dt><dd>'+esc(o.notes||'未記録')+'</dd></dl></div>').join('') + '</div>' : '<p class="muted">Suno / Gemini等の観察記録を登録すると、ここに比較表示します。</p>');
+      comparePanel.innerHTML = '<h3>生成結果の比較</h3><div class="two"><div><label>研究対象で絞り込み</label><select id="mpr-compare-record"><option value="">すべての研究</option>'+all.map(r=>'<option value="'+esc(r.recordId)+'">'+esc(r.title)+'</option>').join('')+'</select></div><div><label>生成サービスで絞り込み</label><select id="mpr-compare-service"><option value="">すべてのサービス</option>'+Array.from(new Set(compareItems.map(x=>x.observation.service))).sort().map(s=>'<option value="'+esc(s)+'">'+esc(s)+'</option>').join('')+'</select></div></div><div id="mpr-compare-results"></div>';
+      const renderCompareResults = () => {
+        const recordFilter = comparePanel.querySelector('#mpr-compare-record').value;
+        const serviceFilter = comparePanel.querySelector('#mpr-compare-service').value;
+        const visible = compareItems.filter(({record,observation}) =>
+          (!recordFilter || record.recordId === recordFilter) &&
+          (!serviceFilter || observation.service === serviceFilter)
+        );
+        comparePanel.querySelector('#mpr-compare-results').innerHTML = visible.length
+          ? '<p class="muted">'+visible.length+'件を比較表示中</p><div class="two">'+visible.map(({record:r,observation:o}) => '<div class="item"><b>'+esc(r.title)+'</b><p><span class="pill">'+esc(o.service)+'</span> '+esc(o.observedAt.slice(0,10))+'</p><dl><dt>生成タイトル</dt><dd>'+esc(o.title||'未記録')+'</dd><dt>生成ID</dt><dd>'+esc(o.generationId||'未記録')+'</dd><dt>生成URL</dt><dd>'+esc(o.generationUrl||'未記録')+'</dd><dt>歌詞</dt><dd>'+esc(o.lyricsObservation||'未記録')+'</dd><dt>メロディ</dt><dd>'+esc(o.melodyObservation||'未記録')+'</dd><dt>サビ</dt><dd>'+esc(o.chorusObservation||'未記録')+'</dd><dt>コード・和声</dt><dd>'+esc(o.chordsObservation||'未記録')+'</dd><dt>リズム</dt><dd>'+esc(o.rhythmObservation||'未記録')+'</dd><dt>楽器・音色</dt><dd>'+esc(o.instrumentObservation||'未記録')+'</dd><dt>聴取評価</dt><dd>'+esc(o.listeningEvaluation||'未記録')+'</dd><dt>メモ</dt><dd>'+esc(o.notes||'未記録')+'</dd></dl></div>').join('')+'</div>'
+          : '<p class="muted">条件に一致する観察記録はありません。</p>';
+      };
+      comparePanel.querySelector('#mpr-compare-record').onchange=renderCompareResults;
+      comparePanel.querySelector('#mpr-compare-service').onchange=renderCompareResults;
+      renderCompareResults();
       content.appendChild(comparePanel);
       content.querySelector('#mpr-all-export').onclick=()=>downloadAll();
       content.querySelector('#mpr-ob-save').onclick=()=>{
