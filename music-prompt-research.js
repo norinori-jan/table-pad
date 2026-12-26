@@ -10,8 +10,10 @@
     try {
       Store.read();
     } catch (error) {
-      const pane = document.getElementById('tp-workspace-music');
-      if (pane && !document.getElementById('mpr-storage-integrity-error')) {
+      function renderStorageWarning() {
+        const pane = document.getElementById('tp-workspace-music');
+        if (!pane) return false;
+        if (!document.getElementById('mpr-storage-integrity-error')) {
         const warning = document.createElement('section');
         warning.id = 'mpr-storage-integrity-error';
         warning.setAttribute('role', 'alert');
@@ -36,6 +38,17 @@
         };
         warning.append(heading, message, detail, raw, copy);
         pane.appendChild(warning);
+        }
+        return true;
+      }
+      if (!renderStorageWarning()) {
+        const observer = new MutationObserver(() => {
+          if (renderStorageWarning()) observer.disconnect();
+        });
+        observer.observe(document.documentElement, { childList: true, subtree: true });
+        window.addEventListener('tablepad:workspacechange', () => {
+          if (renderStorageWarning()) observer.disconnect();
+        }, { once: true });
       }
       return;
     }
