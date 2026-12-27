@@ -86,8 +86,11 @@ test('series persist, merge from backup, and cannot be deleted while referenced'
   otherStore.restore(store.backup(), 'replace');
   assert.equal(otherStore.listSeries()[0].motifs[0].motifId, 'motif_four_note');
   assert.equal(otherStore.get(record.recordId).seriesRef.seriesId, series.seriesId);
-  otherStore.deleteRecord(record.recordId);
+  const detached = otherStore.get(record.recordId);
+  detached.seriesRef = null;
+  otherStore.saveRecord(detached);
   assert.equal(otherStore.deleteSeries(series.seriesId).deleted, true);
+  assert.equal(otherStore.deleteRecord(record.recordId).deleted, true);
 });
 
 test('legacy full backup without series remains readable and imports an empty series collection', () => {
