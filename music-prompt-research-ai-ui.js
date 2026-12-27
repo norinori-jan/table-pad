@@ -50,14 +50,15 @@ function boot(){
   status.textContent='解析中…';content.querySelector('#mpr-ai-run').disabled=true;
   try{
    const headers=connection.transport==='cloudflare-worker'?(connection.token?{'X-App-Token':connection.token}:{ }):(connection.token?{Authorization:'Bearer '+connection.token}:{});
+   const run={runSchemaVersion:'music-prompt-analysis-run-v1',analysisRunId:Model.id('analysis'),provider:connection.transport==='cloudflare-worker'?connection.provider:'configured_endpoint',adapterId:'music-prompt-ai-adapter',adapterVersion:'1.0.0',promptTemplateVersion:connection.transport==='cloudflare-worker'?'music-analysis-prompt-v1':null,analysisSchemaVersion:'music-prompt-research-v2',startedAt:new Date().toISOString(),finishedAt:null,status:'running',modelId:null,inputHash:Model.hashText(r.originalText),outputHash:null,extensions:{}};
+   r.analysisRuns.push(run);
    const adapter=window.MusicPromptResearchAI.create({endpoint:connection.endpoint.trim(),transport:connection.transport,provider:connection.provider,getHeaders:()=>headers});
    const result=await adapter.analyze(r.originalText,{recordId:r.recordId});
-   const run={analysisRunId:Model.id('analysis'),provider:result.provider||'configured_endpoint',startedAt:result.startedAt,finishedAt:result.finishedAt,status:'received',model:null,requestHash:r.originalTextHash};
-   r.analysisRuns.push(run);
+   run.provider=result.provider||run.provider;run.adapterId=result.adapterId||run.adapterId;run.adapterVersion=result.adapterVersion||run.adapterVersion;run.promptTemplateVersion=result.promptTemplateVersion||null;run.analysisSchemaVersion=result.analysisSchemaVersion||run.analysisSchemaVersion;run.modelId=result.modelId||null;run.startedAt=result.startedAt||run.startedAt;run.finishedAt=result.finishedAt||new Date().toISOString();run.status='received';run.outputHash=Model.hashText(JSON.stringify(result.payload));
    const candidate=Analysis.createCandidate(result.payload,run,r,Model);
    store().saveAnalysisResult(r,candidate);candidates.unshift(candidate);
    render();const s=content.querySelector('#mpr-ai-status');if(s)s.textContent='候補を受信しました。採用する項目だけ個別に承認してください。';
-  }catch(e){const s=content.querySelector('#mpr-ai-status');if(s)s.textContent='解析失敗：'+e.message+(e.details?' / '+e.details.join('; '):'');}
+  }catch(e){const activeRun=r.analysisRuns[r.analysisRuns.length-1];if(activeRun&&activeRun.status==='running'){activeRun.finishedAt=new Date().toISOString();activeRun.status=e&&e.message==='AI_TIMEOUT'?'timed_out':'failed';activeRun.errorCode=String(e&&e.message||'AI_ANALYSIS_FAILED').slice(0,120);try{store().saveRecord(r);}catch(saveError){e.saveError=saveError;}}const s=content.querySelector('#mpr-ai-status');if(s)s.textContent='解析失敗：'+e.message+(e.details?' / '+e.details.join('; '):'')+(e.saveError?' / 履歴保存失敗：'+e.saveError.message:'');}
   finally{const button=content.querySelector('#mpr-ai-run');if(button)button.disabled=false;}
  }
  function approve(index,factId){
