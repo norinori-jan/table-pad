@@ -10,6 +10,20 @@ function record(){
  r.analysisRuns.push({analysisRunId:'analysis_1',status:'received'});
  return r;
 }
+test('unresolved candidate requires a concrete user question',()=>{
+ const r=record();
+ const missing=Analysis.validateCandidate({facts:[{
+  id:'f_unresolved',category:'unresolved',field:'design.timeline.repeatPolicy',
+  value:null,sourceText:'',sourceSpan:null
+ }]},r);
+ assert.equal(missing.valid,false);
+ assert.ok(missing.errors.some(e=>e.includes('question: unresolved candidate requires a question')));
+ const accepted=Analysis.validateCandidate({facts:[{
+  id:'f_unresolved',category:'unresolved',field:'design.timeline.repeatPolicy',
+  value:null,sourceText:'',sourceSpan:null,question:'Which part should repeat?'
+ }]},r);
+ assert.equal(accepted.valid,true);
+});
 test('candidate rejects invalid explicit source span',()=>{
  const r=record();
  const result=Analysis.validateCandidate({facts:[{id:'f1',category:'explicit',field:'tempo',value:68,sourceText:'68 BPM',sourceSpan:{start:2,end:8}}]},r);
