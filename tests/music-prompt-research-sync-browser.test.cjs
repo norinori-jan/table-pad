@@ -37,7 +37,7 @@ test('manual research sync UI uploads and restores the full envelope without aut
    if(request.method()==='PUT'){
     const body=request.postDataJSON();
     if(forceConflict){forceConflict=false;remote={revision:remote.revision+1,data:remote.data};return route.fulfill({status:409,headers:cors,contentType:'application/json',body:JSON.stringify({error:'REVISION_CONFLICT',revision:remote.revision})});}
-    if(body.expectedRevision!==remote.revision)return route.fulfill({status:409,contentType:'application/json',body:JSON.stringify({error:'REVISION_CONFLICT',revision:remote.revision})});
+    if(body.expectedRevision!==remote.revision)return route.fulfill({status:409,headers:cors,contentType:'application/json',body:JSON.stringify({error:'REVISION_CONFLICT',revision:remote.revision})});
     remote={revision:remote.revision+1,data:body.data,updatedAt:new Date().toISOString()};
     return route.fulfill({status:200,headers:cors,contentType:'application/json',body:JSON.stringify({saved:true,revision:remote.revision,updatedAt:remote.updatedAt})});
    }
