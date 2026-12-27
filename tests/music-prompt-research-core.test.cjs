@@ -544,6 +544,47 @@ test('explicit unsupported storage version remains rejected', () => {
  assert.throws(()=>store.validateImport(JSON.stringify(unsupported)),/INVALID_IMPORT/);
 });
 
+test('versioned analysis runs validate provenance, hashes and namespaced extensions', () => {
+  const record = Model.createRecord({ originalText:'Three notifications' });
+  const run = {
+    runSchemaVersion:'music-prompt-analysis-run-v1', analysisRunId:'run_v1',
+    provider:'gemini', adapterId:'music-prompt-ai-adapter', adapterVersion:'1.0.0',
+    promptTemplateVersion:'music-analysis-prompt-v1', analysisSchemaVersion:'music-prompt-research-v2',
+    startedAt:'2026-12-27T10:00:00.000Z', finishedAt:'2026-12-27T10:00:01.000Z',
+    status:'received', modelId:null, inputHash:Model.hashText(record.originalText),
+    outputHash:Model.hashText('normalized candidate'), extensions:{
+      'provider.google':{schemaVersion:'google-response-v1',data:{finishReason:'STOP'}}
+    }
+  };
+  record.analysisRuns.push(run);
+  assert.equal(Validator.validateRecord(record).valid, true);
+  const broken = JSON.parse(JSON.stringify(record));
+  broken.analysisRuns[0].extensions['provider.google'].schemaVersion = '';
+  assert.ok(Validator.validateRecord(broken).errors.some(error => error.includes('extensions.provider.google.schemaVersion')));
+  const missingHash = JSON.parse(JSON.stringify(record));
+  missingHash.analysisRuns[0].outputHash = null;
+  assert.ok(Validator.validateRecord(missingHash).errors.some(error => error.includes('outputHash: required')));
+});
+
+test('legacy analysis run entries remain valid during additive migration', () => {
+  const record = Model.createRecord({ originalText:'legacy run' });
+  record.analysisRuns.push({ analysisRunId:'legacy_1', status:'received' });
+  assert.equal(Validator.validateRecord(record).valid, true);
+});
+
+test('failed and timed-out versioned runs preserve failure provenance without output hash', () => {
+  const record = Model.createRecord({ originalText:'failed request' });
+  record.analysisRuns.push({
+    runSchemaVersion:'music-prompt-analysis-run-v1', analysisRunId:'run_failed',
+    provider:'gemini', adapterId:'music-prompt-ai-adapter', adapterVersion:'1.0.0',
+    promptTemplateVersion:'music-analysis-prompt-v1', analysisSchemaVersion:'music-prompt-research-v2',
+    startedAt:'2026-12-27T10:00:00.000Z', finishedAt:'2026-12-27T10:00:45.000Z',
+    status:'timed_out', modelId:null, inputHash:Model.hashText(record.originalText),
+    outputHash:null, errorCode:'AI_TIMEOUT', extensions:{}
+  });
+  assert.equal(Validator.validateRecord(record).valid, true);
+});
+
 test('series references and constraint facts are validated without changing v2 schema', () => {
   const record = Model.createRecord({ originalText: 'Keep the four-note piano motif.' });
   assert.equal(record.schemaVersion, 'music-prompt-research-v2');
