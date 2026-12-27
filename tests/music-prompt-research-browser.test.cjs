@@ -82,6 +82,8 @@ test('music research workspace, unresolved resolution, design mapping and compar
   await page.waitForSelector('#mpr-ai-run');
   assert.equal(await page.locator('#mpr-nav [data-page="ai"]').getAttribute('aria-current'),'true');
   assert.equal(await page.locator('#mpr-content .panel h3').filter({hasText:'AI解析接続'}).count(),1);
+  // This test stubs the generic HTTPS endpoint, not the Cloudflare Worker proxy.
+  await page.selectOption('#mpr-ai-transport','generic');
   await page.fill('#mpr-ai-url','https://worker.example/analyze');
   await page.fill('#mpr-ai-token','ephemeral-test-token');
   await page.click('#mpr-ai-run');
