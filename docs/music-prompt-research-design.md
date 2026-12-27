@@ -1971,3 +1971,49 @@ sourceSpanは保存・検証ともUnicodeコードポイント単位とする。
 ### 後方互換性
 
 既存の `music-prompt-observation-v1` に任意フィールドを追加する。既存レコードに新フィールドがなくても有効とし、storageVersion、研究レコードのschemaVersion、`tp_tables_v1` は変更しない。
+
+
+## 21. 拡張契約：シリーズ継承・制約・将来のAI対応（2026-12-27）
+
+本章は既存の \`music-prompt-research-v2\` と storage \`storageVersion:1\` を維持したまま追加する。旧バックアップに追加項目がない場合は空として扱い、旧データを一括変換しない。
+
+### 21.1 シリーズと曲の分離
+
+シリーズ共通のモチーフは研究レコードへ複製せず、storage envelopeの \`series[]\` に一度だけ保存する。各レコードは任意の \`seriesRef\` でシリーズと使用モチーフを参照する。
+
+\`\`\`json
+{
+  "seriesSchemaVersion": "music-prompt-series-v1",
+  "seriesId": "series_night",
+  "title": "The Night That Was Never Recorded",
+  "createdAt": "ISO-8601",
+  "updatedAt": "ISO-8601",
+  "motifs": [{
+    "motifId": "motif_four_note_piano",
+    "name": "Recurring four-note piano motif",
+    "instrument": "felt piano",
+    "description": "four-note recurring motif",
+    "introducedInRecordId": "mpr_three_notifications",
+    "inheritanceRule": {
+      "preserveIdentity": true,
+      "allowVariation": true,
+      "variationScope": ["timing", "harmony"]
+    }
+  }]
+}
+\`\`\`
+
+研究レコード側は \`seriesRef: { "seriesId": "...", "motifRefs": ["..."] }\` を持つ。モチーフの音高・音程・リズムなど、原文にない内容は自動補完しない。シリーズ参照先・motifRefs・introducedInRecordIdはValidatorで検証する。
+
+### 21.2 制約・禁止事項
+
+曲ごとの \`design.constraints[]\` に \`id\`、\`type\`（\`exclusion\` / \`requirement\` / \`limitation\`）、\`target\`、\`scope\`、\`factId\`、\`status\` を保持する。必ずfactを参照し、原文の禁止とAI提案を混同しない。「no strong percussion」は「all percussion prohibited」へ拡大解釈しない。
+
+### 21.3 拡張の原則
+
+- 既存の \`category\` / \`origin\` / \`status\` の意味を変えない。
+- provider固有機能名を共通の音楽設計モデルへ直接埋め込まない。
+- 新しい分析項目は、根拠・対象範囲・状態を保ったうえで追加する。
+- 不明な値は省略または未指定として保持し、AIの推測で確定しない。
+- 旧Envelopeの \`series\` 欠落は空配列として読み込む。生成観察と候補の格納先はEnvelopeのまま維持する。
+- 将来、互換性を壊す変更が必要になった場合はschemaVersion更新と明示的migrationを別作業として行う。

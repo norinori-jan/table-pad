@@ -70,3 +70,29 @@ test('invalid candidate cannot leave a partially saved analysis run',()=>{
  assert.equal(store.list().length,0);
  assert.equal(store.listCandidates(r.recordId).length,0);
 });
+
+test('series persist, merge from backup, and cannot be deleted while referenced', () => {
+  const storage = memory(), store = Store.create({ storage });
+  const record = Model.createRecord({ originalText:'four-note piano motif' });
+  const series = Model.createSeries({ seriesId:'series_night_store', title:'The Night That Was Never Recorded', motifs:[{ motifId:'motif_four_note', name:'Four-note piano motif', introducedInRecordId:record.recordId }] });
+  record.seriesRef = { seriesId:series.seriesId, motifRefs:['motif_four_note'] };
+  store.saveSeries(series); store.saveRecord(record);
+  assert.equal(store.listSeries()[0].seriesId, series.seriesId);
+  assert.throws(() => store.deleteSeries(series.seriesId), /SERIES_IN_USE/);
+  const otherStorage = memory(), otherStore = Store.create({ storage:otherStorage });
+  otherStore.restore(store.backup(), 'replace');
+  assert.equal(otherStore.listSeries()[0].motifs[0].motifId, 'motif_four_note');
+  assert.equal(otherStore.get(record.recordId).seriesRef.seriesId, series.seriesId);
+  otherStore.deleteRecord(record.recordId);
+  assert.equal(otherStore.deleteSeries(series.seriesId).deleted, true);
+});
+
+test('legacy full backup without series remains readable and imports an empty series collection', () => {
+  const store = Store.create({ storage:memory() });
+  const record = Model.createRecord({ originalText:'legacy prompt' });
+  const legacy = { storageVersion:1, records:[record], generationObservations:[], analysisCandidates:[] };
+  const incoming = store.validateImport(JSON.stringify(legacy));
+  assert.deepEqual(incoming.series, []);
+  store.restore(JSON.stringify(legacy), 'replace');
+  assert.deepEqual(store.read().series, []);
+});

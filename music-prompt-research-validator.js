@@ -40,6 +40,13 @@
     });
     if (!isObject(record.design)) errors.push('design: must be an object');
     if (!isObject(record.musicType)) errors.push('musicType: must be an object');
+    if (record.seriesRef != null) {
+      if (!isObject(record.seriesRef)) errors.push('seriesRef: must be an object or null');
+      else {
+        if (typeof record.seriesRef.seriesId !== 'string' || !record.seriesRef.seriesId.trim()) errors.push('seriesRef.seriesId: required');
+        if (record.seriesRef.motifRefs != null && (!Array.isArray(record.seriesRef.motifRefs) || record.seriesRef.motifRefs.some(id => typeof id !== 'string' || !id.trim()))) errors.push('seriesRef.motifRefs: must be an array of non-empty motif IDs');
+      }
+    }
 
     const facts = Array.isArray(record.facts) ? record.facts : [];
     const unresolved = Array.isArray(record.unresolved) ? record.unresolved : [];
@@ -156,9 +163,21 @@
         if (isObject(value) && own(value, 'factId')) checkFactRef(value.factId, 'design.theory.' + key + '.factId');
       });
     }
-    ['instruments','soundSources','recordingTextures','instrumentRelations','emotionArc'].forEach(key => {
+    ['instruments','soundSources','recordingTextures','instrumentRelations','emotionArc','constraints'].forEach(key => {
       if (design[key] != null && !Array.isArray(design[key])) errors.push('design.' + key + ': must be an array');
     });
+    if (Array.isArray(design.constraints)) {
+      uniqueIds(design.constraints, 'design.constraints', errors, 'id');
+      design.constraints.forEach((item, i) => {
+        const p = 'design.constraints[' + i + ']';
+        if (!isObject(item)) { errors.push(p + ': must be an object'); return; }
+        if (!['exclusion','requirement','limitation'].includes(item.type)) errors.push(p + '.type: invalid');
+        if (typeof item.target !== 'string' || !item.target.trim()) errors.push(p + '.target: required');
+        if (typeof item.scope !== 'string' || !item.scope.trim()) errors.push(p + '.scope: required');
+        if (typeof item.factId !== 'string' || !item.factId.trim()) errors.push(p + '.factId: required');
+        if (!STATUSES.includes(item.status)) errors.push(p + '.status: invalid');
+      });
+    }
     if (Array.isArray(design.soundSources)) {
       const soundSourceIds = uniqueIds(design.soundSources, 'design.soundSources', errors, 'id');
       design.soundSources.forEach((source, i) => {
@@ -298,6 +317,29 @@
     });
     return { valid: errors.length === 0, errors, warnings: [] };
   }
+  function validateSeries(series) {
+    const errors = [];
+    if (!isObject(series)) return { valid: false, errors: ['series: must be an object'], warnings: [] };
+    if (series.seriesSchemaVersion !== 'music-prompt-series-v1') errors.push('seriesSchemaVersion: unsupported');
+    ['seriesId','title','createdAt','updatedAt'].forEach(key => { if (typeof series[key] !== 'string' || !series[key].trim()) errors.push(key + ': required string'); });
+    if (!Array.isArray(series.motifs)) errors.push('motifs: must be an array');
+    const motifs = Array.isArray(series.motifs) ? series.motifs : [];
+    uniqueIds(motifs, 'motifs', errors, 'motifId');
+    motifs.forEach((motif, i) => {
+      const p = 'motifs[' + i + ']';
+      if (!isObject(motif)) { errors.push(p + ': must be an object'); return; }
+      if (typeof motif.name !== 'string' || !motif.name.trim()) errors.push(p + '.name: required');
+      ['description','instrument','introducedInRecordId'].forEach(key => { if (motif[key] != null && typeof motif[key] !== 'string') errors.push(p + '.' + key + ': must be a string'); });
+      if (motif.inheritanceRule != null) {
+        if (!isObject(motif.inheritanceRule)) errors.push(p + '.inheritanceRule: must be an object');
+        else {
+          ['preserveIdentity','allowVariation'].forEach(key => { if (motif.inheritanceRule[key] != null && typeof motif.inheritanceRule[key] !== 'boolean') errors.push(p + '.inheritanceRule.' + key + ': must be boolean'); });
+          if (motif.inheritanceRule.variationScope != null && (!Array.isArray(motif.inheritanceRule.variationScope) || motif.inheritanceRule.variationScope.some(value => typeof value !== 'string' || !value.trim()))) errors.push(p + '.inheritanceRule.variationScope: must be an array of non-empty strings');
+        }
+      }
+    });
+    return { valid: errors.length === 0, errors, warnings: [] };
+  }
   function validateEnvelope(envelope) {
     const errors = [];
     if (!isObject(envelope)) return { valid: false, errors: ['envelope: must be an object'], warnings: [] };
@@ -305,6 +347,7 @@
     ['records','generationObservations','analysisCandidates'].forEach(key => {
       if (!Array.isArray(envelope[key])) errors.push(key + ': must be an array');
     });
+    if (envelope.series != null && !Array.isArray(envelope.series)) errors.push('series: must be an array');
     const records = Array.isArray(envelope.records) ? envelope.records : [];
     const recordIds = new Set(), recordMap = new Map();
     records.forEach((record, i) => {
@@ -315,6 +358,25 @@
         recordIds.add(record.recordId); recordMap.set(record.recordId, record);
       }
     });
+    const series = Array.isArray(envelope.series) ? envelope.series : [];
+    const seriesMap = new Map();
+    uniqueIds(series, 'series', errors, 'seriesId');
+    series.forEach((item, i) => {
+      const result = validateSeries(item);
+      result.errors.forEach(error => errors.push('series[' + i + '].' + error));
+      if (item && item.seriesId) seriesMap.set(item.seriesId, item);
+    });
+    records.forEach((record, i) => {
+      if (!record || !record.seriesRef) return;
+      const p = 'records[' + i + '].seriesRef';
+      const seriesItem = seriesMap.get(record.seriesRef.seriesId);
+      if (!seriesItem) errors.push(p + '.seriesId: unknown series reference');
+      const motifIds = new Set((seriesItem && Array.isArray(seriesItem.motifs) ? seriesItem.motifs : []).map(motif => motif && motif.motifId).filter(Boolean));
+      (Array.isArray(record.seriesRef.motifRefs) ? record.seriesRef.motifRefs : []).forEach((motifId, j) => { if (!motifIds.has(motifId)) errors.push(p + '.motifRefs[' + j + ']: unknown motif reference'); });
+    });
+    series.forEach((item, i) => (Array.isArray(item.motifs) ? item.motifs : []).forEach((motif, j) => {
+      if (motif && motif.introducedInRecordId && !recordMap.has(motif.introducedInRecordId)) errors.push('series[' + i + '].motifs[' + j + '].introducedInRecordId: unknown record reference');
+    }));
     const observations = Array.isArray(envelope.generationObservations) ? envelope.generationObservations : [];
     const observationIds = uniqueIds(observations, 'generationObservations', errors, 'observationId');
     observations.forEach((item, i) => {
@@ -408,5 +470,5 @@
     });
     return { valid: errors.length === 0, errors, warnings: [] };
   }
-  return { validateRecord, validateObservation, validateEnvelope };
+  return { validateRecord, validateObservation, validateSeries, validateEnvelope };
 });

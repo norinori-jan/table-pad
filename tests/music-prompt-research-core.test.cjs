@@ -543,3 +543,27 @@ test('explicit unsupported storage version remains rejected', () => {
  const unsupported={storageVersion:99,records:[record],generationObservations:[],analysisCandidates:[]};
  assert.throws(()=>store.validateImport(JSON.stringify(unsupported)),/INVALID_IMPORT/);
 });
+
+test('series references and constraint facts are validated without changing v2 schema', () => {
+  const record = Model.createRecord({ originalText: 'Keep the four-note piano motif.' });
+  assert.equal(record.schemaVersion, 'music-prompt-research-v2');
+  record.facts.push(Model.createFact({ id:'fact_constraint', category:'explicit', origin:'prompt', field:'design.constraints.vocals', value:'no vocals', sourceText:'four-note piano motif', sourceSpan:{start:9,end:30}, status:'confirmed' }));
+  record.design.constraints.push({ id:'constraint_no_vocals', type:'exclusion', target:'vocals', scope:'whole_track', factId:'fact_constraint', status:'confirmed' });
+  const series = Model.createSeries({ seriesId:'series_night', title:'The Night That Was Never Recorded', motifs:[{ motifId:'motif_four_note_piano', name:'Recurring four-note piano motif', instrument:'felt piano', description:'four-note recurring motif', introducedInRecordId:record.recordId, inheritanceRule:{preserveIdentity:true,allowVariation:true,variationScope:['timing','harmony']} }] });
+  record.seriesRef = { seriesId:series.seriesId, motifRefs:['motif_four_note_piano'] };
+  const envelope = Model.createEnvelope([record]); envelope.series.push(series);
+  assert.equal(Validator.validateEnvelope(envelope).valid, true);
+  const broken = JSON.parse(JSON.stringify(envelope)); broken.records[0].design.constraints[0].factId = 'missing_fact';
+  assert.equal(Validator.validateEnvelope(broken).valid, false);
+  const missingMotif = JSON.parse(JSON.stringify(envelope)); missingMotif.records[0].seriesRef.motifRefs = ['missing_motif'];
+  assert.ok(Validator.validateEnvelope(missingMotif).errors.some(error => error.includes('unknown motif reference')));
+});
+
+test('constraints require a supported type and complete evidence fields', () => {
+  const record = Model.createRecord({ originalText:'No vocals.' });
+  record.design.constraints.push({ id:'bad_constraint', type:'ban', target:'', scope:null, factId:null, status:'unknown' });
+  const errors = Validator.validateRecord(record).errors;
+  assert.ok(errors.some(error => error.includes('constraints[0].type: invalid')));
+  assert.ok(errors.some(error => error.includes('constraints[0].target: required')));
+  assert.ok(errors.some(error => error.includes('constraints[0].factId: required')));
+});

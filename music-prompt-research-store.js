@@ -125,6 +125,7 @@
           if (parsed.storageVersion == null) parsed.storageVersion = Model.STORAGE_VERSION;
           if (!Object.prototype.hasOwnProperty.call(parsed, 'generationObservations')) parsed.generationObservations = [];
           if (!Object.prototype.hasOwnProperty.call(parsed, 'analysisCandidates')) parsed.analysisCandidates = [];
+          if (!Object.prototype.hasOwnProperty.call(parsed, 'series')) parsed.series = [];
         }
 
         const checked = Validator.validateEnvelope(parsed);
@@ -145,15 +146,16 @@
             if (existing.has(record.recordId)) throw new Error('DUPLICATE_RECORD_ID');
             next.records.push(record);
           });
-          ['generationObservations','analysisCandidates'].forEach(key => {
+          ['generationObservations','analysisCandidates','series'].forEach(key => {
             const currentItems = Array.isArray(next[key]) ? next[key] : [];
             const incomingItems = Array.isArray(incoming[key]) ? incoming[key] : [];
-            const ids = new Set(currentItems.map(item => key === 'generationObservations' ? item.observationId : item.candidateId));
+            const idField = key === 'generationObservations' ? 'observationId' : key === 'analysisCandidates' ? 'candidateId' : 'seriesId';
+            const label = key === 'generationObservations' ? 'OBSERVATION' : key === 'analysisCandidates' ? 'CANDIDATE' : 'SERIES';
+            const ids = new Set(currentItems.map(item => item[idField]));
             incomingItems.forEach(item => {
-              const id = key === 'generationObservations' ? item.observationId : item.candidateId;
-              if (ids.has(id)) throw new Error('DUPLICATE_' + (key === 'generationObservations' ? 'OBSERVATION' : 'CANDIDATE') + '_ID');
-              currentItems.push(item);
-              ids.add(id);
+              const id = item[idField];
+              if (ids.has(id)) throw new Error('DUPLICATE_' + label + '_ID');
+              currentItems.push(item); ids.add(id);
             });
             next[key] = currentItems;
           });
@@ -161,6 +163,26 @@
         next.updatedAt = new Date().toISOString();
         write(next);
         return { restored: true, count: incoming.records.length, total: next.records.length };
+      },
+      listSeries() { return (read().series || []).slice(); },
+      saveSeries(series) {
+        const checked = Validator.validateSeries(series);
+        if (!checked.valid) { const error = new Error('INVALID_SERIES'); error.details = checked.errors; throw error; }
+        const next = JSON.parse(JSON.stringify(read()));
+        next.series = Array.isArray(next.series) ? next.series : [];
+        const index = next.series.findIndex(item => item.seriesId === series.seriesId);
+        if (index >= 0) next.series[index] = JSON.parse(JSON.stringify(series));
+        else next.series.push(JSON.parse(JSON.stringify(series)));
+        next.updatedAt = new Date().toISOString();
+        return write(next);
+      },
+      deleteSeries(seriesId) {
+        const next = JSON.parse(JSON.stringify(read()));
+        if (next.records.some(record => record.seriesRef && record.seriesRef.seriesId === seriesId)) throw new Error('SERIES_IN_USE');
+        const before = (next.series || []).length;
+        next.series = (next.series || []).filter(item => item.seriesId !== seriesId);
+        if (next.series.length === before) return { deleted: false };
+        next.updatedAt = new Date().toISOString(); write(next); return { deleted: true };
       },
       saveObservation(observation) {
         const checked = Validator.validateObservation(observation);

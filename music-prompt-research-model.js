@@ -40,6 +40,7 @@
       originalText: originalText,
       originalTextHash: hashText(originalText),
       musicType: input.musicType ? clone(input.musicType) : { value: null, status: 'needs_review', factId: null },
+      seriesRef: input.seriesRef ? clone(input.seriesRef) : null,
       facts: [],
       design: {
         basic: {},
@@ -47,6 +48,7 @@
         theory: { tempoBpm: null, timeSignature: null, tonality: null, chordProgression: [], rhythm: {}, melody: {} },
         instruments: [],
         instrumentRelations: [],
+        constraints: [],
         soundSources: [],
         recordingTextures: [],
         lyrics: null,
@@ -126,11 +128,24 @@
     addRevision(record, 'タイトル変更', before, record.title);
     return record;
   }
+  function createSeries(input) {
+    input = input || {};
+    const timestamp = now();
+    return {
+      seriesSchemaVersion: 'music-prompt-series-v1',
+      seriesId: input.seriesId || id('series'),
+      title: String(input.title || '名称未設定のシリーズ'),
+      createdAt: input.createdAt || timestamp,
+      updatedAt: timestamp,
+      motifs: Array.isArray(input.motifs) ? clone(input.motifs) : []
+    };
+  }
   function createEnvelope(records) {
     return {
       storageVersion: STORAGE_VERSION,
       updatedAt: now(),
       records: Array.isArray(records) ? clone(records) : [],
+      series: [],
       generationObservations: [],
       analysisCandidates: []
     };
@@ -138,6 +153,6 @@
   return {
     RECORD_SCHEMA, STORAGE_VERSION, FACT_CATEGORIES, FACT_STATUSES,
     id, clone, hashText, createRecord, createFact, addFact, addUnresolved,
-    addRevision, setTitle, createEnvelope
+    addRevision, setTitle, createSeries, createEnvelope
   };
 });
