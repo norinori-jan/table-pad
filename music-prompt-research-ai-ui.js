@@ -8,7 +8,10 @@ function boot(){
  const content=root.querySelector('#mpr-content');
  const Model=window.MusicPromptResearchModel, Analysis=window.MusicPromptResearchAnalysis;
  let candidates=[];
- const connection={transport:'generic',provider:'gemini',endpoint:'',token:''};
+ const CONNECTION_KEY='tp_music_prompt_research_ai_connection_v1';
+ let connection={transport:'generic',provider:'gemini',endpoint:'',token:''};
+ try{const saved=JSON.parse(localStorage.getItem(CONNECTION_KEY)||'null');if(saved&&typeof saved==='object'){connection.transport=saved.transport==='cloudflare-worker'?'cloudflare-worker':'generic';connection.provider=['gemini','claude','openai'].includes(saved.provider)?saved.provider:'gemini';connection.endpoint=typeof saved.endpoint==='string'?saved.endpoint:'';connection.token=typeof saved.token==='string'?saved.token:'';}}catch(_){}
+ function persistConnection(){try{localStorage.setItem(CONNECTION_KEY,JSON.stringify(connection));}catch(_){}}
  function selected(){const id=window.__mprSelectedId;return id?window.MusicPromptResearchStore.create().get(id):null;}
  function store(){return window.MusicPromptResearchStore.create();}
  function esc(v){return String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
@@ -18,12 +21,13 @@ function boot(){
   if(provider)connection.provider=provider.value;
   if(url)connection.endpoint=url.value;
   if(token)connection.token=token.value;
+  persistConnection();
  }
  function render(){
   const r=selected();
   if(r)candidates=store().listCandidates(r.recordId).filter(c=>c.status!=='rejected').concat(candidates.filter(c=>c.recordId===r.recordId&&!store().listCandidates(r.recordId).some(x=>x.candidateId===c.candidateId)));
   if(!r){content.innerHTML='<div class="panel">研究レコードを選択してからAI解析を実行してください。</div>';return;}
-  content.innerHTML='<div class="panel"><h3>AI解析接続</h3><p class="muted">APIトークンはこの画面のメモリ内だけで使用し、保存しません。Cloudflare Workerを使う場合は speak-native のWorker URLを指定します。WorkerのAPP_TOKENと各AI APIキーが設定済みであること、table-padの公開元がWorkerのCORS許可対象であることが必要です。Workerの稼働状態は未確認です。</p><label>接続方式</label><select id="mpr-ai-transport"><option value="generic">汎用HTTPS API（既存方式）</option><option value="cloudflare-worker">speak-native Cloudflare Worker</option></select><label>AIプロバイダー（Worker接続時）</label><select id="mpr-ai-provider"><option value="gemini">Gemini</option><option value="claude">Claude</option><option value="openai">OpenAI</option></select><label>API / WorkerのベースURL</label><input id="mpr-ai-url" type="url" placeholder="https://your-worker.example"><label id="mpr-ai-token-label">Bearer token（必要な場合のみ）</label><input id="mpr-ai-token" type="password" autocomplete="off" placeholder="この画面を閉じると破棄"><div class="actions"><button class="primary" id="mpr-ai-run">この原文を解析</button></div><p id="mpr-ai-status" class="muted"></p></div><div class="panel"><h3>解析候補レビュー</h3><div id="mpr-ai-candidates">'+(candidates.length?candidates.map((c,i)=>'<div class="item"><b>解析候補 '+(i+1)+'</b><span class="pill">'+esc(c.status)+'</span><p>'+esc(c.summary||'要約なし')+'</p>'+c.facts.map(f=>'<div class="item"><span class="pill">'+esc(f.category)+'</span><span class="pill">'+(c.approvedFacts&&c.approvedFacts.some(x=>x.candidateFactId===f.id)?'追加済み':'未追加')+'</span><b>'+esc(f.field)+'</b><div>'+esc(typeof f.value==='string'?f.value:JSON.stringify(f.value))+'</div><small class="muted">'+esc(f.sourceText||'')+'</small><div class="actions">'+(c.approvedFacts&&c.approvedFacts.some(x=>x.candidateFactId===f.id)?'':'<button data-approve="'+i+'" data-fact="'+esc(f.id)+'">この根拠を追加</button>')+'</div></div>').join('')+'</div>').join(''):'<p class="muted">解析候補はありません。</p>')+'</div></div>';
+  content.innerHTML='<div class="panel"><h3>AI解析接続</h3><p class="muted">接続方式・エンドポイント・APP_TOKENはこの端末のブラウザー内（localStorage）に保存し、再読み込み後も保持します。共有端末では保存しないでください。GitHubや研究データには含めません。Cloudflare Workerを使う場合は speak-native のWorker URLを指定します。WorkerのAPP_TOKENと各AI APIキーが設定済みであること、table-padの公開元がWorkerのCORS許可対象であることが必要です。Workerの稼働状態は未確認です。</p><label>接続方式</label><select id="mpr-ai-transport"><option value="generic">汎用HTTPS API（既存方式）</option><option value="cloudflare-worker">speak-native Cloudflare Worker</option></select><label>AIプロバイダー（Worker接続時）</label><select id="mpr-ai-provider"><option value="gemini">Gemini</option><option value="claude">Claude</option><option value="openai">OpenAI</option></select><label>API / WorkerのベースURL</label><input id="mpr-ai-url" type="url" placeholder="https://your-worker.example"><label id="mpr-ai-token-label">Bearer token（必要な場合のみ）</label><input id="mpr-ai-token" type="password" autocomplete="off" placeholder="端末内に保存"><div class="actions"><button class="primary" id="mpr-ai-run">この原文を解析</button></div><p id="mpr-ai-status" class="muted"></p></div><div class="panel"><h3>解析候補レビュー</h3><div id="mpr-ai-candidates">'+(candidates.length?candidates.map((c,i)=>'<div class="item"><b>解析候補 '+(i+1)+'</b><span class="pill">'+esc(c.status)+'</span><p>'+esc(c.summary||'要約なし')+'</p>'+c.facts.map(f=>'<div class="item"><span class="pill">'+esc(f.category)+'</span><span class="pill">'+(c.approvedFacts&&c.approvedFacts.some(x=>x.candidateFactId===f.id)?'追加済み':'未追加')+'</span><b>'+esc(f.field)+'</b><div>'+esc(typeof f.value==='string'?f.value:JSON.stringify(f.value))+'</div><small class="muted">'+esc(f.sourceText||'')+'</small><div class="actions">'+(c.approvedFacts&&c.approvedFacts.some(x=>x.candidateFactId===f.id)?'':'<button data-approve="'+i+'" data-fact="'+esc(f.id)+'">この根拠を追加</button>')+'</div></div>').join('')+'</div>').join(''):'<p class="muted">解析候補はありません。</p>')+'</div></div>';
   content.querySelector('#mpr-ai-transport').value=connection.transport;
   content.querySelector('#mpr-ai-provider').value=connection.provider;
   content.querySelector('#mpr-ai-url').value=connection.endpoint;
@@ -71,11 +75,7 @@ function boot(){
  const observer=new MutationObserver(()=>{if(root.style.display!=='none'&&b.getAttribute('aria-current')==='true')render();});
  observer.observe(root,{attributes:true,attributeFilter:['style']});
  window.addEventListener('tablepad:workspacechange',event=>{
-  if(event.detail&&event.detail.workspace!=='music'){
-   connection.token='';
-   const tokenInput=content.querySelector('#mpr-ai-token');
-   if(tokenInput)tokenInput.value='';
-  }
+  if(event.detail&&event.detail.workspace!=='music'){rememberInputs();}
  });
 
 }
