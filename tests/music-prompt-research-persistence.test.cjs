@@ -74,9 +74,12 @@ test('invalid candidate cannot leave a partially saved analysis run',()=>{
 test('series persist, merge from backup, and cannot be deleted while referenced', () => {
   const storage = memory(), store = Store.create({ storage });
   const record = Model.createRecord({ originalText:'four-note piano motif' });
-  const series = Model.createSeries({ seriesId:'series_night_store', title:'The Night That Was Never Recorded', motifs:[{ motifId:'motif_four_note', name:'Four-note piano motif', introducedInRecordId:record.recordId }] });
+  const series = Model.createSeries({ seriesId:'series_night_store', title:'The Night That Was Never Recorded', motifs:[{ motifId:'motif_four_note', name:'Four-note piano motif' }] });
   record.seriesRef = { seriesId:series.seriesId, motifRefs:['motif_four_note'] };
-  store.saveSeries(series); store.saveRecord(record);
+  store.saveSeries(series);
+  store.saveRecord(record);
+  series.motifs[0].introducedInRecordId = record.recordId;
+  store.saveSeries(series);
   assert.equal(store.listSeries()[0].seriesId, series.seriesId);
   assert.throws(() => store.deleteSeries(series.seriesId), /SERIES_IN_USE/);
   const otherStorage = memory(), otherStore = Store.create({ storage:otherStorage });
