@@ -146,13 +146,8 @@
         status('復元失敗：' + error.message + '。端末内データは変更していません。', true);
       }
     }
-    nav.addEventListener('click', event => {
-      if (!event.target.closest('[data-page="sync"]')) return;
-      event.preventDefault();
-      nav.querySelectorAll('button').forEach(item =>
-        item.setAttribute('aria-current', item === button ? 'true' : 'false'));
-      render();
-    }, true);
+    // Navigation is delegated by music-prompt-research.js. Keep this module
+    // responsible only for rendering and sync actions.
     window.MusicPromptResearchSyncUI = { render };
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot, { once: true });
