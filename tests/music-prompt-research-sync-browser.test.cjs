@@ -22,6 +22,7 @@ test('manual research sync UI uploads and restores the full envelope without aut
   await page.route('https://worker.example/research-sync',async route=>{
    const request=route.request();
    requests.push({method:request.method(),headers:request.headers()});
+   const cors={'Access-Control-Allow-Origin':'http://127.0.0.1:4178','Vary':'Origin'};
    if(request.method()==='OPTIONS'){
     return route.fulfill({status:204,headers:{
      'Access-Control-Allow-Origin':'http://127.0.0.1:4178',
@@ -30,17 +31,17 @@ test('manual research sync UI uploads and restores the full envelope without aut
     }});
    }
    if(request.headers()['authorization']!=='Bearer smoke-test-token'){
-    return route.fulfill({status:401,contentType:'application/json',body:JSON.stringify({error:'Unauthorized'})});
+    return route.fulfill({status:401,headers:cors,contentType:'application/json',body:JSON.stringify({error:'Unauthorized'})});
    }
-   if(request.method()==='GET')return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify(remote)});
+   if(request.method()==='GET')return route.fulfill({status:200,headers:cors,contentType:'application/json',body:JSON.stringify(remote)});
    if(request.method()==='PUT'){
     const body=request.postDataJSON();
-    if(forceConflict){forceConflict=false;remote={revision:remote.revision+1,data:remote.data};return route.fulfill({status:409,contentType:'application/json',body:JSON.stringify({error:'REVISION_CONFLICT',revision:remote.revision})});}
+    if(forceConflict){forceConflict=false;remote={revision:remote.revision+1,data:remote.data};return route.fulfill({status:409,headers:cors,contentType:'application/json',body:JSON.stringify({error:'REVISION_CONFLICT',revision:remote.revision})});}
     if(body.expectedRevision!==remote.revision)return route.fulfill({status:409,contentType:'application/json',body:JSON.stringify({error:'REVISION_CONFLICT',revision:remote.revision})});
     remote={revision:remote.revision+1,data:body.data,updatedAt:new Date().toISOString()};
-    return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({saved:true,revision:remote.revision,updatedAt:remote.updatedAt})});
+    return route.fulfill({status:200,headers:cors,contentType:'application/json',body:JSON.stringify({saved:true,revision:remote.revision,updatedAt:remote.updatedAt})});
    }
-   return route.fulfill({status:405,contentType:'application/json',body:'{"error":"METHOD_NOT_ALLOWED"}'});
+   return route.fulfill({status:405,headers:cors,contentType:'application/json',body:'{"error":"METHOD_NOT_ALLOWED"}'});
   });
   await page.goto('http://127.0.0.1:4178/',{waitUntil:'domcontentloaded'});
   await page.click('#tp-workspace-nav [data-workspace="music"]');
