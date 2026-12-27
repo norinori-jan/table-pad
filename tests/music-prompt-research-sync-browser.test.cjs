@@ -9,6 +9,7 @@ test('manual research sync UI uploads and restores the full envelope without aut
  let browser;
  let remote={revision:0,data:null};
  const requests=[];
+ let forceConflict=false;
  try{
   await new Promise((resolve,reject)=>{
    const started=Date.now();
@@ -27,6 +28,7 @@ test('manual research sync UI uploads and restores the full envelope without aut
    if(request.method()==='GET')return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify(remote)});
    if(request.method()==='PUT'){
     const body=request.postDataJSON();
+    if(forceConflict){forceConflict=false;remote={revision:remote.revision+1,data:remote.data};return route.fulfill({status:409,contentType:'application/json',body:JSON.stringify({error:'REVISION_CONFLICT',revision:remote.revision})});}
     if(body.expectedRevision!==remote.revision)return route.fulfill({status:409,contentType:'application/json',body:JSON.stringify({error:'REVISION_CONFLICT',revision:remote.revision})});
     remote={revision:remote.revision+1,data:body.data,updatedAt:new Date().toISOString()};
     return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({saved:true,revision:remote.revision,updatedAt:remote.updatedAt})});
@@ -68,6 +70,15 @@ test('manual research sync UI uploads and restores the full envelope without aut
   assert.ok(requests.some(item=>item.method==='GET'));
   assert.ok(requests.every(item=>item.headers.authorization==='Bearer smoke-test-token'));
   assert.equal(await page.locator('#mpr-nav [data-page="sync"]').getAttribute('aria-current'),'true');
+
+  // Stale update simulation: server advances after client's GET; client must not overwrite.
+  const localBeforeConflict=await page.evaluate(()=>localStorage.getItem('tp_music_prompt_research_v1'));
+  forceConflict=true;
+  page.once('dialog',dialog=>dialog.accept());
+  await page.click('#mpr-sync-upload');
+  await page.waitForFunction(()=>document.querySelector('#mpr-sync-status').textContent.includes('競合を検出しました'));
+  assert.equal(await page.evaluate(()=>localStorage.getItem('tp_music_prompt_research_v1')),localBeforeConflict);
+  assert.equal(remote.data.records[0].title,'Sync smoke record');
  }finally{
   if(browser)await browser.close();
   server.kill('SIGTERM');
