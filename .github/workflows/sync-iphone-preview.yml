@@ -1,0 +1,54 @@
+name: Sync iPhone preview branch and deploy Pages
+
+on:
+  push:
+    branches:
+      - feature/music-prompt-research-implementation
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: iphone-preview-pages
+  cancel-in-progress: true
+
+jobs:
+  sync-and-deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Check out feature branch commit
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Update preview branch
+        run: |
+          git fetch origin preview
+          expected="$(git rev-parse refs/remotes/origin/preview)"
+          git push --force-with-lease="refs/heads/preview:${expected}" origin HEAD:refs/heads/preview
+
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Prepare static site
+        run: |
+          mkdir -p _site
+          rsync -a --exclude='.git' --exclude='.github' --exclude='_site' --exclude='node_modules' --exclude='tests' ./ _site/
+          touch _site/.nojekyll
+          test -s _site/index.html
+          test -s _site/sw.js
+          test -s _site/manifest.webmanifest
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: _site
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
