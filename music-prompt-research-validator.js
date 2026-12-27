@@ -27,6 +27,44 @@
     });
     return ids;
   };
+  function validateAnalysisRun(run) {
+    const errors = [];
+    if (!isObject(run)) return { valid: false, errors: ['analysisRun: must be an object'] };
+    // Legacy runs remain readable; newly created runs opt into the strict v1 contract.
+    if (run.runSchemaVersion == null) {
+      if (typeof run.analysisRunId !== 'string' || !run.analysisRunId.trim()) errors.push('analysisRunId: required');
+      if (typeof run.status !== 'string' || !run.status.trim()) errors.push('status: required');
+      return { valid: errors.length === 0, errors };
+    }
+    if (run.runSchemaVersion !== 'music-prompt-analysis-run-v1') errors.push('runSchemaVersion: unsupported');
+    if (!['running','received','failed','timed_out','cancelled'].includes(run.status)) errors.push('status: invalid');
+    ['analysisRunId','provider','adapterId','adapterVersion','analysisSchemaVersion','inputHash'].forEach(key => {
+      if (typeof run[key] !== 'string' || !run[key].trim()) errors.push(key + ': required');
+    });
+    ['startedAt'].forEach(key => {
+      if (typeof run[key] !== 'string' || !run[key].trim() || !Number.isFinite(Date.parse(run[key]))) errors.push(key + ': valid timestamp required');
+    });
+    if (run.finishedAt != null && (typeof run.finishedAt !== 'string' || !Number.isFinite(Date.parse(run.finishedAt)))) errors.push('finishedAt: invalid timestamp');
+    if (['received','failed','timed_out','cancelled'].includes(run.status) && !run.finishedAt) errors.push('finishedAt: required for completed run');
+    if (run.status === 'received' && (typeof run.outputHash !== 'string' || !run.outputHash.trim())) errors.push('outputHash: required for received run');
+    if (run.outputHash != null && (typeof run.outputHash !== 'string' || !run.outputHash.trim())) errors.push('outputHash: must be a non-empty string or null');
+    if (run.modelId != null && typeof run.modelId !== 'string') errors.push('modelId: must be a string or null');
+    if (run.promptTemplateVersion != null && typeof run.promptTemplateVersion !== 'string') errors.push('promptTemplateVersion: must be a string or null');
+    if (run.errorCode != null && typeof run.errorCode !== 'string') errors.push('errorCode: must be a string');
+    if (run.extensions != null) {
+      if (!isObject(run.extensions)) errors.push('extensions: must be an object');
+      else Object.keys(run.extensions).forEach(namespace => {
+        const entry = run.extensions[namespace], path = 'extensions.' + namespace;
+        if (!/^[a-z][a-z0-9]*(?:[.-][a-z0-9]+)+$/.test(namespace)) errors.push(path + ': namespace must be namespaced');
+        if (!isObject(entry)) errors.push(path + ': must be an object');
+        else {
+          if (typeof entry.schemaVersion !== 'string' || !entry.schemaVersion.trim()) errors.push(path + '.schemaVersion: required');
+          if (!isObject(entry.data)) errors.push(path + '.data: must be an object');
+        }
+      });
+    }
+    return { valid: errors.length === 0, errors };
+  }
   function validateRecord(record) {
     const errors = [];
     const warnings = [];
@@ -96,6 +134,10 @@
 
     const runs = Array.isArray(record.analysisRuns) ? record.analysisRuns : [];
     const runIds = uniqueIds(runs, 'analysisRuns', errors, 'analysisRunId');
+    runs.forEach((run, i) => {
+      const result = validateAnalysisRun(run);
+      result.errors.forEach(error => errors.push('analysisRuns[' + i + '].' + error));
+    });
     facts.forEach((fact, i) => {
       if (fact && fact.analysisRunId && !runIds.has(fact.analysisRunId)) {
         errors.push('facts[' + i + '].analysisRunId: unknown reference');
@@ -470,5 +512,5 @@
     });
     return { valid: errors.length === 0, errors, warnings: [] };
   }
-  return { validateRecord, validateObservation, validateSeries, validateEnvelope };
+  return { validateRecord, validateAnalysisRun, validateObservation, validateSeries, validateEnvelope };
 });
