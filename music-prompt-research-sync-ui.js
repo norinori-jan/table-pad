@@ -10,7 +10,7 @@
     const KEY = 'tp_music_prompt_research_sync_connection_v1';
     const BACKUP_KEY = 'tp_music_prompt_research_pre_sync_backup_v1';
     const Store = window.MusicPromptResearchStore;
-    let config = { endpoint: 'https://sync-worker.arielfortuneoffice.workers.dev', token: '' };
+    let config = { endpoint: '', token: '' };
     try {
       const saved = JSON.parse(localStorage.getItem(KEY) || 'null');
       if (saved && typeof saved === 'object') {
