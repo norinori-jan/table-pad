@@ -55,8 +55,11 @@ test('manual research sync UI uploads and restores the full envelope without aut
    const store=window.MusicPromptResearchStore.create();
    store.saveRecord(model.createRecord({title:'Sync smoke record',originalText:'Test prompt for cross-device sync.'}));
   });
+  const pageErrors=[]; page.on('pageerror',error=>pageErrors.push(error.message));
   await page.click('#mpr-sync-check');
-  await page.waitForFunction(()=>document.querySelector('#mpr-sync-status').textContent.includes('revision 0'));
+  await page.waitForTimeout(1000);
+  const checkStatus=await page.locator('#mpr-sync-status').textContent();
+  assert.match(checkStatus,/クラウド接続成功.*revision 0/,'Cloud check status: '+checkStatus+'; page errors: '+pageErrors.join(' | '));
   await page.click('#mpr-sync-upload');
   page.once('dialog',dialog=>dialog.accept());
   await page.waitForFunction(()=>document.querySelector('#mpr-sync-status').textContent.includes('revision 1'));
