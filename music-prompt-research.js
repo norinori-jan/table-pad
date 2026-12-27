@@ -105,6 +105,10 @@
         if (window.MusicPromptResearchAIUI && typeof window.MusicPromptResearchAIUI.render === 'function') window.MusicPromptResearchAIUI.render();
         else renderLibrary();
       }
+      else if (page === 'sync') {
+        if (window.MusicPromptResearchSyncUI && typeof window.MusicPromptResearchSyncUI.render === 'function') window.MusicPromptResearchSyncUI.render();
+        else renderLibrary();
+      }
       else renderCompare();
     }
     function renderLibrary() {
