@@ -207,6 +207,21 @@ AIが追加候補として提示した内容。原文にない値を含む。
 
 解析実行履歴は、モデル名や接続先を確定できない場合でも、アダプター名、テンプレート版、スキーマ版、入出力ハッシュを記録できる。
 
+### 5.3 解析実行履歴のバージョン契約
+
+新規の解析実行履歴は `runSchemaVersion: "music-prompt-analysis-run-v1"` を持つ。既存の最小形式（`analysisRunId` と `status`）は後方互換のため読み込み可能とし、新形式の履歴だけを厳密検証する。
+
+- `provider`：実際に選択したProvider。汎用接続では `configured_endpoint`。
+- `modelId`：応答から取得できた場合のみ記録し、不明なら `null`。推測しない。
+- `adapterId` / `adapterVersion`：接続アダプターと実装版。
+- `promptTemplateVersion`：アプリ側が管理するテンプレート版。汎用接続など管理対象外の場合は `null`。
+- `analysisSchemaVersion`：正規化候補のスキーマ版。
+- `inputHash` / `outputHash`：入力原文と正規化候補のハッシュ。失敗時の `outputHash` は `null`。
+- `status`：`running` / `received` / `failed` / `timed_out` / `cancelled`。完了状態には `finishedAt` を必須とする。
+- `extensions`：Provider等の追加メタデータを名前空間別に格納する。各名前空間は `{ "schemaVersion": "...", "data": {} }` とし、共通の根拠分類・承認規則を上書きしない。
+
+新形式の実行履歴を保存する際は、版情報・時刻・ハッシュ・拡張名前空間を検証する。旧形式は破壊的移行を避けるため引き続き受け入れる。Providerが返さないモデル名や、確認できない実行情報は作り出さない。
+
 ## 6. 曲の時間軸
 
 ### 6.1 セクション定義と出現順を分離
