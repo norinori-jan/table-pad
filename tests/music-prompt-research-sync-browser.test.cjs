@@ -22,6 +22,13 @@ test('manual research sync UI uploads and restores the full envelope without aut
   await page.route('https://worker.example/research-sync',async route=>{
    const request=route.request();
    requests.push({method:request.method(),headers:request.headers()});
+   if(request.method()==='OPTIONS'){
+    return route.fulfill({status:204,headers:{
+     'Access-Control-Allow-Origin':'http://127.0.0.1:4178',
+     'Access-Control-Allow-Methods':'GET, PUT, OPTIONS',
+     'Access-Control-Allow-Headers':'Authorization, Content-Type'
+    }});
+   }
    if(request.headers()['authorization']!=='Bearer smoke-test-token'){
     return route.fulfill({status:401,contentType:'application/json',body:JSON.stringify({error:'Unauthorized'})});
    }
