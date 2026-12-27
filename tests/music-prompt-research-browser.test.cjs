@@ -105,7 +105,8 @@ test('music research workspace, unresolved resolution, design mapping and compar
   await page.click('#tp-workspace-nav [data-workspace="music"]');
   await page.waitForSelector('#mpr-ai-run');
   await page.click('#mpr-nav [data-page="ai"]');
-  assert.equal(await page.locator('#mpr-ai-token').inputValue(),'');
+  assert.equal(await page.locator('#mpr-ai-token').inputValue(),'ephemeral-test-token');
+  assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('tp_music_prompt_research_ai_connection_v1')).token),'ephemeral-test-token');
 
   assert.equal(await page.locator('#mpr-nav [data-page="ai"]').getAttribute('aria-current'),'true');
   await page.click('#mpr-nav [data-page="review"]');
